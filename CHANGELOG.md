@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Kit pins move to obsidian-kit 0.107.0; the tab bar uses the Kit overflow menu (no visible change with two tabs).
+
 ## [0.23.2] — 2026-11-22
 
 ### Fixed

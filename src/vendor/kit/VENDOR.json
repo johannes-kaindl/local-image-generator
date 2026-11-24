@@ -7,8 +7,8 @@
   "code_kit_version": "0.6.0",
   "code_kit_sha": "918ed85",
   "code_kit_vendored": "endpoint_config.ts, model-choice.ts",
-  "obsidian_kit_version": "0.101.0",
-  "obsidian_kit_sha": "01fe540",
+  "obsidian_kit_version": "0.107.0",
+  "obsidian_kit_sha": "9c7d9f3",
   "obsidian_kit_vendored": "frontmatter.ts, image-gen-provider.ts, endpoint-source.ts, endpoint-secret-hook.ts",
   "license": "AGPL-3.0-or-later"
 }

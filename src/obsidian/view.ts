@@ -3,7 +3,7 @@
 // Kennt weder Plugin noch Engine — nur den schmalen ViewHost.
 import { ItemView, WorkspaceLeaf, type ViewStateResult } from "obsidian";
 import type { HistoryEntry, LigSettings } from "../core/settings";
-import { t } from "../vendor/kit/i18n";
+import { getLang, t } from "../vendor/kit/i18n";
 import type { BuiltinModelId } from "../core/model-manifest";
 import type { PanelState } from "../core/viewmodel";
 import type { ComfyTask } from "../core/generation";
@@ -94,7 +94,7 @@ export class GeneratorView extends ItemView {
     this.generatePanel = generate;
     this.historyPanel = history;
     this.panels = [generate, history];
-    this.ctrl = buildHubInto(this.contentEl, this.panels, this.restoreTab);
+    this.ctrl = buildHubInto(this.contentEl, this.panels, this.restoreTab, { overflow: "menu", lang: getLang() });
   }
 
   refresh(): void {
