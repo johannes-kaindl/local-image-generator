@@ -8,7 +8,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- Kit pins move to obsidian-kit 0.107.0; the tab bar uses the Kit overflow menu (no visible change with two tabs).
+- Kit pins move to obsidian-kit 0.108.0 and code-kit 0.88.0; the tab bar uses the Kit overflow menu (no visible change with two tabs).
+
+### Fixed
+
+- A prompt, negative prompt or model name that is a time such as `14:55` is quoted in the image note's properties (obsidian-kit 0.108.0).
+
 
 ## [0.23.2] — 2026-11-22
 

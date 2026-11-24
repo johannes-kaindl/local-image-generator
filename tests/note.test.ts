@@ -190,4 +190,16 @@ describe("buildImageNote — ComfyUI-Aufgaben", () => {
     expect(fm).toMatch(/^workflow: flux3-klein\.api\.json$/m);
     expect(fm).not.toMatch(/^task:/m);
   });
+  // Datenfix aus obsidian-kit 0.108.0: Text in Zeitform steht gequotet, sonst liest ein YAML-1.1-Leser eine Zahl.
+  // Wirkstelle: `prompt`, `negative_prompt` und `model` sind Nutzertext und gehen über `serializeFrontmatter`.
+  it.each(["14:55", "1:30:00"])("ein Prompt %s steht gequotet im Frontmatter", (wert) => {
+    const fm = buildImageNote(p({ prompt: wert, negativePrompt: wert }), "Bilder/x.png").split("---")[1]!;
+    expect(fm).toMatch(new RegExp(`^prompt: "${wert}"$`, "m"));
+    expect(fm).toMatch(new RegExp(`^negative_prompt: "${wert}"$`, "m"));
+  });
+
+  it("Gegenprobe: ein Prompt, der keine Zeitform ist, bleibt ungequotet", () => {
+    const fm = buildImageNote(p({ prompt: "an apple at 12:30pm" }), "Bilder/x.png").split("---")[1]!;
+    expect(fm).toMatch(/^prompt: an apple at 12:30pm$/m);
+  });
 });
