@@ -2,43 +2,23 @@
 
 Conventions for AI assistants working in this repo.
 
-> **Workspace-Standards (maintainer-lokal):** Die verbindliche Leitkonvention steht in `_docs/CONVENTIONS.md`
-> im Multi-Projekt-Workspace des Maintainers, ../../workspace/_docs relativ zu diesem Repo — nicht Teil dieses Repos,
-> ignorieren falls im Klon nicht vorhanden. Modell comply-or-explain.
+> **Workspace-Standards (maintainer-lokal):** Die verbindliche Leitkonvention steht in `_docs/CONVENTIONS.md` im Multi-Projekt-Workspace des Maintainers, ../../workspace/_docs relativ zu diesem Repo — nicht Teil dieses Repos, ignorieren falls im Klon nicht vorhanden. Modell comply-or-explain.
 
 ## What this is
 
-Obsidian community plugin: eine **Oberflaeche** fuer Bilderzeugung (Prompt, Stil-Chips,
-Verlauf, Ablage im Vault) vor **vier austauschbaren Backends** (Eingebaut/Server seit 0.6,
-Spec im Cockpit `_SDD/2026-08-19-eingebaute-engine-zwei-backends-design.md`; ComfyUI seit
-0.13, Spec `2026-09-06-comfyui-backend-design.md`; Image Playground seit Welle 13):
+Obsidian community plugin: eine **Oberflaeche** fuer Bilderzeugung (Prompt, Stil-Chips, Verlauf, Ablage im Vault) vor **vier austauschbaren Backends** (Eingebaut/Server seit 0.6, Spec im Cockpit `_SDD/2026-08-19-eingebaute-engine-zwei-backends-design.md`; ComfyUI seit 0.13, Spec `2026-09-06-comfyui-backend-design.md`; Image Playground seit Welle 13):
 
-- **Eingebaut (Default):** SD-Turbo im Renderer ueber `onnxruntime-web/webgpu`. Modell
-  (eigene fp16-ONNX-Konversion, ~2,6 GB) + ORT-WASM werden **nur nach Klick** aus dem
-  eigenen HF-Repo in die Cache API gestreamt, SHA-256 gegen das generierte Manifest
-  geprueft. 512 px, Steps 1–8, kein Negativ/CFG (Keine-Attrappen-Linie).
-- **Server:** Draw Things, AUTOMATIC1111, Forge oder SD.Next ueber deren gemeinsame
-  A1111-kompatible HTTP-API — dem Server gehoeren Modell und Hardware, volle Regler.
-  Seit 0.8 zusaetzlich **img2img**: von einer Vault-Vorlage aus weiterrechnen — seit 0.11 in
-  BEIDEN Backends: der Server kontinuierlich (denoising 0–1 in 0,05er-Schritten), die
-  eingebaute Engine ueber ihren eigenen VAE-Encoder ebenso kontinuierlich (0–1 in 0,05er-
-  Schritten; der Einstiegspunkt im Zeitplan wird interpoliert statt gerastert, s. `.claude/rules/img2img.md`).
+- **Eingebaut (Default):** SD-Turbo im Renderer ueber `onnxruntime-web/webgpu`. Modell (eigene fp16-ONNX-Konversion, ~2,6 GB) + ORT-WASM werden **nur nach Klick** aus dem eigenen HF-Repo in die Cache API gestreamt, SHA-256 gegen das generierte Manifest geprueft. 512 px, Steps 1–8, kein Negativ/CFG (Keine-Attrappen-Linie).
+- **Server:** Draw Things, AUTOMATIC1111, Forge oder SD.Next ueber deren gemeinsame A1111-kompatible HTTP-API — dem Server gehoeren Modell und Hardware, volle Regler. Seit 0.8 zusaetzlich **img2img**: von einer Vault-Vorlage aus weiterrechnen — seit 0.11 in BEIDEN Backends: der Server kontinuierlich (denoising 0–1 in 0,05er-Schritten), die eingebaute Engine ueber ihren eigenen VAE-Encoder ebenso kontinuierlich (0–1 in 0,05er- Schritten; der Einstiegspunkt im Zeitplan wird interpoliert statt gerastert, s. `.claude/rules/img2img.md`).
 - **ComfyUI (seit 0.13, Workflow-Ordner seit 2026-11-22):** die API-Workflows des Nutzers liegen in einem **Vault-Ordner**; `classifyWorkflow` (`src/core/comfy/workflow.ts`) erkennt die Rolle jeder Datei am Graphen — Erzeugen, Bearbeiten (Bild-Eingang mündet in den Latent, z. B. FLUX.3 klein Edit) oder Hochskalieren (Upscale-Modell ohne Sampler) —, das Panel wählt Aufgabe (Kit-Segment-Schalter) und Workflow. Ein Workflow wird vor jedem Lauf **gepatcht**, nicht neu gebaut — Prompt, Seed, Steps und beim Erzeugen Negativ und Größe wandern in die vom Workflow selbst benannten Nodes, alles andere (Sampler, Scheduler, CFG, LoRAs, Upscaler) bleibt in der Hand des Nutzers. Ein Workflow ohne setzbare Steps oder Bildmaße wird abgewiesen, img2img mit Denoise und ControlNet ebenfalls, mit Klartext (Begründung in `.claude/rules/comfy.md`). Bearbeiten und Hochskalieren laden die Vorlage per multipart hoch und messen die Ergebnisgröße am PNG. Kein CFG-Regler, Fortschrittsbalken nur über den optionalen Socket (seit Welle 24). Referenz-Workflows und -Config für den Dienst des Maintainers liegen in `comfy/`, der Abgleich der Vaults in `tools/vault-abgleich.mjs`. Herkunft: Client und Workflow-Inspektion sind aus `yijing-oracle` uebernommen (Vendoring-Header in `src/core/comfy/client.ts`/`workflow.ts`), nicht neu gebaut.
 - **Image Playground (seit Welle 13):** ein Apple-Kurzbefehl erzeugt das Bild über die Shortcuts-Brücke des Kits (`src/obsidian/playground-backend.ts`), mobil-tauglich; ohne Negativ, CFG, Größe, Steps und Seed (Keine-Attrappen-Linie: ein Regler, den das Backend nicht kann, wird ausgeblendet, nie ohne Wirkung gezeigt).
 
-Desktop-only, ein Sidebar-Hub mit zwei Reitern (Generate/History). Alle vier Backends
-implementieren `ImageBackend` (`src/core/txt2img.ts`); `main.ts` routet nach
-`settings.engine`. **Bis 0.4 lief eine aeltere Fassung der Engine im Prozess (plus mflux als
-Kindprozess), 0.5 war reiner Thin-Client** — Details in `docs/internal/architecture.md`; die Reste
-(`legacy-cache.ts` fuer die 0.4-Gewichte, totes Settings-Feld `mfluxPath`) bleiben erklaert.
+Desktop-only, ein Sidebar-Hub mit zwei Reitern (Generate/History). Alle vier Backends implementieren `ImageBackend` (`src/core/txt2img.ts`); `main.ts` routet nach `settings.engine`. **Bis 0.4 lief eine aeltere Fassung der Engine im Prozess (plus mflux als Kindprozess), 0.5 war reiner Thin-Client** — Details in `docs/internal/architecture.md`; die Reste (`legacy-cache.ts` fuer die 0.4-Gewichte, totes Settings-Feld `mfluxPath`) bleiben erklaert.
 
 ## Workflow conventions
 
-- **Gate:** `npm run gate` (typecheck + check:manifest + vitest + lint + check:pure + build +
-  check:clean) — vor jedem Commit grün.
-- **Pure-Core-Schnitt:** `src/core/` und `src/vendor/kit/` importieren NIE `obsidian`
-  (Gate: `scripts/check-pure.mjs`, `ROOTS`). `src/obsidian/legacy-cache.ts` ist browser-API-only
-  (Cache API), ebenfalls obsidian-frei — nicht vom Gate erfasst, manuell halten.
+- **Gate:** `npm run gate` (typecheck + check:manifest + vitest + lint + check:pure + build + check:clean) — vor jedem Commit grün.
+- **Pure-Core-Schnitt:** `src/core/` und `src/vendor/kit/` importieren NIE `obsidian` (Gate: `scripts/check-pure.mjs`, `ROOTS`). `src/obsidian/legacy-cache.ts` ist browser-API-only (Cache API), ebenfalls obsidian-frei — nicht vom Gate erfasst, manuell halten.
 - **Commit style:** Conventional Commits (deutsch), AI-Commits mit Co-Authored-By-Trailer.
 - **Deploy (lokal):** `OBSIDIAN_PLUGIN_DIR=<vault>/.obsidian/plugins/local-image-generator npm run deploy` — ⚠️ **`npm run deploy` ist kein Reload.** Obsidian laedt die kopierte `main.js` erst beim Aktivieren des Plugins; ein laufendes Fenster misst sonst den Stand von seinem letzten Start, und die Manifest-Version verraet den Unterschied nicht. Wer von Hand prueft: Plugin aus- und einschalten (`scripts/gui-smoke.ts` laedt es selbst neu).
 - **Nie von Hand:** `src/vendor/**` (nur `sh tools/sync-kit.sh`, Pins in `tools/kit-sync.json`) und `src/core/engine-manifest.generated.ts` (nur `npm run assets`).
@@ -50,25 +30,8 @@ Keine Abweichung von einem §8-Baustein. Das `CropModal` ist seit Welle 25 der K
 
 ## Gotchas
 
-- **Die Download-Zusage der Provider-API ist strukturell, nicht bloss gegated.** `generate()`
-  im builtin-Modus laedt ohne Klick des Nutzers keine Bytes — das gilt nicht nur, weil das
-  Bereitschafts-Gate es abweist, sondern weil es keinen zweiten Ladepfad gibt: `ModelStore.getBuffer`/
-  `getText` gehen ueber `matchOrThrow` (`src/obsidian/model-store.ts`), das bei einem
-  Cache-Fehltreffer **wirft** und nie laedt. Der einzige Ladepfad ist `ModelStore.download`,
-  aufgerufen ausschliesslich von `startDownload()`, das an genau zwei vom Nutzer geklickte
-  Bedienelemente haengt und in `ApiDeps` (`src/main.ts`) nicht vorkommt. Selbst ohne das
-  Bereitschafts-Gate endet ein builtin-`generate()` ohne Assets als
-  `{ ok: false, reason: "failed" }`.
-  **Seit 2026-08-30 ist die Zusage zusaetzlich GEMESSEN, nicht nur begruendet** — GUI-Smoke-Punkt
-  18d, platziert zwischen den Punkten 13 und 14, wo der Zustand `not-downloaded` geprueft statt
-  angenommen ist. ⚠️ Er prueft DREI Dinge (Rueckgabewert, Cache-Umfang, Engine-Zustand), und das
-  ist kein Guertel-mit-Hosentraeger: in der Gegenprobe wurde er **allein ueber den Engine-Zustand**
-  rot, waehrend die Cache-Zaehlung nach drei Sekunden noch unveraendert dastand — der Download
-  lief bereits, hatte aber noch keine Datei fertig geschrieben. Wer die Zustandspruefung fuer
-  redundant haelt und streicht, macht den Punkt blind fuer genau den Defekt, gegen den er steht
-  (`docs/SMOKE.md` § 2026-08-30).
-- **Engine-Interface** (`ImageBackend`-kompatibel zu yijing-oracle) nicht brechen — die
-  Provider-API (`apiVersion` 1) rastet darauf ein.
+- **Die Download-Zusage der Provider-API ist strukturell, nicht bloss gegated.** `generate()` im builtin-Modus laedt ohne Klick des Nutzers keine Bytes — das gilt nicht nur, weil das Bereitschafts-Gate es abweist, sondern weil es keinen zweiten Ladepfad gibt: `ModelStore.getBuffer`/ `getText` gehen ueber `matchOrThrow` (`src/obsidian/model-store.ts`), das bei einem Cache-Fehltreffer **wirft** und nie laedt. Der einzige Ladepfad ist `ModelStore.download`, aufgerufen ausschliesslich von `startDownload()`, das an genau zwei vom Nutzer geklickte Bedienelemente haengt und in `ApiDeps` (`src/main.ts`) nicht vorkommt. Selbst ohne das Bereitschafts-Gate endet ein builtin-`generate()` ohne Assets als `{ ok: false, reason: "failed" }`. **Seit 2026-08-30 ist die Zusage zusaetzlich GEMESSEN, nicht nur begruendet** — GUI-Smoke-Punkt 18d, platziert zwischen den Punkten 13 und 14, wo der Zustand `not-downloaded` geprueft statt angenommen ist. ⚠️ Er prueft DREI Dinge (Rueckgabewert, Cache-Umfang, Engine-Zustand), und das ist kein Guertel-mit-Hosentraeger: in der Gegenprobe wurde er **allein ueber den Engine-Zustand** rot, waehrend die Cache-Zaehlung nach drei Sekunden noch unveraendert dastand — der Download lief bereits, hatte aber noch keine Datei fertig geschrieben. Wer die Zustandspruefung fuer redundant haelt und streicht, macht den Punkt blind fuer genau den Defekt, gegen den er steht (`docs/SMOKE.md` § 2026-08-30).
+- **Engine-Interface** (`ImageBackend`-kompatibel zu yijing-oracle) nicht brechen — die Provider-API (`apiVersion` 1) rastet darauf ein.
 
 ## Context index
 

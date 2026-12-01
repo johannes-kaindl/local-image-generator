@@ -18,14 +18,9 @@ pipeline_tag: text-to-image
 
 # Local Image Generator — model assets
 
-Asset repository for the Obsidian plugin **Local Image Generator**
-(https://github.com/johannes-kaindl/local-image-generator). The plugin's built-in engine
-downloads these files **only after the user clicks "Download"**, verifies each file against a
-SHA-256 pinned in the plugin release, and stores them outside the vault.
+Asset repository for the Obsidian plugin **Local Image Generator** (https://github.com/johannes-kaindl/local-image-generator). The plugin's built-in engine downloads these files **only after the user clicks "Download"**, verifies each file against a SHA-256 pinned in the plugin release, and stores them outside the vault.
 
-Two models are hosted here, chosen from a dropdown in the plugin: **SD-Turbo** (≈ 2.5 GB,
-512×512 only) and **SDXL-Turbo** (≈ 7.0 GB, up to 1024×1024). Both are the plugin's own ONNX
-conversion of the respective official Stability AI weights — no third-party conversion is used.
+Two models are hosted here, chosen from a dropdown in the plugin: **SD-Turbo** (≈ 2.5 GB, 512×512 only) and **SDXL-Turbo** (≈ 7.0 GB, up to 1024×1024). Both are the plugin's own ONNX conversion of the respective official Stability AI weights — no third-party conversion is used.
 
 ## Contents
 
@@ -47,20 +42,8 @@ conversion of the respective official Stability AI weights — no third-party co
 
 ## Provenance
 
-The ONNX files are the plugin's **own conversion** of the official
-[`stabilityai/sd-turbo`](https://huggingface.co/stabilityai/sd-turbo) and
-[`stabilityai/sdxl-turbo`](https://huggingface.co/stabilityai/sdxl-turbo) weights: `optimum`
-ONNX export, then onnxruntime's float16 conversion with `keep_io_types=True` (SDXL-Turbo's
-UNet additionally split across external-data buckets, see above). The script is
-`tools/convert/convert_model.py` in the plugin repository; no third-party conversion is
-used for either model. **Powered by Stability AI.**
+The ONNX files are the plugin's **own conversion** of the official [`stabilityai/sd-turbo`](https://huggingface.co/stabilityai/sd-turbo) and [`stabilityai/sdxl-turbo`](https://huggingface.co/stabilityai/sdxl-turbo) weights: `optimum` ONNX export, then onnxruntime's float16 conversion with `keep_io_types=True` (SDXL-Turbo's UNet additionally split across external-data buckets, see above). The script is `tools/convert/convert_model.py` in the plugin repository; no third-party conversion is used for either model. **Powered by Stability AI.**
 
 ## License
 
-The model files are redistributed under the Stability AI Community License — see
-[SD-Turbo's license](https://huggingface.co/stabilityai/sd-turbo/blob/main/LICENSE.md) and
-[SDXL-Turbo's license](https://huggingface.co/stabilityai/sdxl-turbo/blob/main/LICENSE.md)
-(research, non-commercial and limited commercial use free of charge — see the respective
-license for the revenue threshold; each model's own `LICENSE.md`/`NOTICE.md` under its
-subdirectory above is the one that actually applies to those files). The ONNX Runtime WASM is
-MIT. The plugin itself is AGPL-3.0-or-later.
+The model files are redistributed under the Stability AI Community License — see [SD-Turbo's license](https://huggingface.co/stabilityai/sd-turbo/blob/main/LICENSE.md) and [SDXL-Turbo's license](https://huggingface.co/stabilityai/sdxl-turbo/blob/main/LICENSE.md) (research, non-commercial and limited commercial use free of charge — see the respective license for the revenue threshold; each model's own `LICENSE.md`/`NOTICE.md` under its subdirectory above is the one that actually applies to those files). The ONNX Runtime WASM is MIT. The plugin itself is AGPL-3.0-or-later.
