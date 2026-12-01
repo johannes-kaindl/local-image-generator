@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildImageFilename, dedupeFilename, buildNoteFilename, dirOf, imageFilenameFor, isoStamp, noteFilenameFor } from "../src/core/filename";
+import { buildImageFilename, buildNoteFilename, imageFilenameFor, isoStamp, noteFilenameFor } from "../src/core/filename";
 import type { GenParams } from "../src/core/viewmodel";
+import { firstFreeName } from "../src/vendor/kit/filename-policy";
 
 describe("buildImageFilename", () => {
   it("Schema lig-YYYYMMDD-HHmmss-s<seed>.png", () => {
@@ -9,17 +10,18 @@ describe("buildImageFilename", () => {
   });
 });
 
-describe("dedupeFilename", () => {
+// Bilder werden ueber `firstFreeName` (code-kit, Stil `dash`) nummeriert (`main.ts::writeImage`): die Form `-2` vor der
+// Endung ist die Zusage dieses Plugins an die Bildnamen (vorher `dedupeFilename`), hier festgehalten.
+describe("Bildnamen bei Kollision (firstFreeName, Stil dash)", () => {
+  const dash = (base: string, taken: Set<string>): string => firstFreeName(base, "file", (p) => taken.has(p), { style: "dash" });
   it("gibt den Basis-Pfad zurück, wenn er frei ist", () => {
-    expect(dedupeFilename("art/pic.png", () => false)).toBe("art/pic.png");
+    expect(dash("art/pic.png", new Set())).toBe("art/pic.png");
   });
   it("hängt -2 vor .png an, wenn der Basis-Pfad belegt ist", () => {
-    const taken = new Set(["art/pic.png"]);
-    expect(dedupeFilename("art/pic.png", (p) => taken.has(p))).toBe("art/pic-2.png");
+    expect(dash("art/pic.png", new Set(["art/pic.png"]))).toBe("art/pic-2.png");
   });
   it("zählt hoch, bis ein freier Pfad gefunden ist", () => {
-    const taken = new Set(["art/pic.png", "art/pic-2.png", "art/pic-3.png"]);
-    expect(dedupeFilename("art/pic.png", (p) => taken.has(p))).toBe("art/pic-4.png");
+    expect(dash("art/pic.png", new Set(["art/pic.png", "art/pic-2.png", "art/pic-3.png"]))).toBe("art/pic-4.png");
   });
 });
 
@@ -59,16 +61,6 @@ describe("buildNoteFilename", () => {
 
   it("behält Umlaute und Unicode", () => {
     expect(buildNoteFilename("Öl auf Leinwand — Größe", 7)).toBe("Öl auf Leinwand — Größe - 7.md");
-  });
-});
-
-describe("dirOf", () => {
-  it("liefert das Verzeichnis eines Pfads", () => {
-    expect(dirOf("Art/Bilder/x.png")).toBe("Art/Bilder");
-  });
-
-  it("liefert leeren String im Vault-Root", () => {
-    expect(dirOf("x.png")).toBe("");
   });
 });
 

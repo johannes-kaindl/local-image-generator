@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { sumBytes } from "../src/vendor/kit/asset-bytes";
 import {
   allAssets,
   assetsFor,
@@ -12,7 +13,7 @@ import {
   RUNTIME_WASM,
   filesFor,
   missingBytes,
-  totalBytes,
+  
   type AssetFile,
 } from "../src/core/model-manifest";
 
@@ -41,11 +42,11 @@ describe("model-manifest", () => {
     expect(cacheKey(f)).toBe(`https://lig-asset.invalid/ort_wasm/${f.sha256.slice(0, 16)}/${f.path.split("/").pop()}`);
     expect(() => new URL(cacheKey(f))).not.toThrow();
   });
-  it("allAssets = Default-Modell (sd-turbo) + Runtime; totalBytes summiert", () => {
+  it("allAssets = Default-Modell (sd-turbo) + Runtime; sumBytes summiert", () => {
     const all = allAssets();
     expect(all).toHaveLength(7);
     expect(all.some((f) => f.kind === "wasm")).toBe(true);
-    expect(totalBytes(all)).toBe(all.reduce((s, f) => s + f.bytes, 0));
+    expect(sumBytes(all)).toBe(all.reduce((s, f) => s + f.bytes, 0));
   });
 });
 
@@ -112,15 +113,15 @@ describe("Modellkatalog (Spec 0.9 §3.3)", () => {
 describe("missingBytes", () => {
   const datei = (key: string, bytes: number): AssetFile => ({ key, path: `x/${key}`, bytes, sha256: "0".repeat(64), kind: "onnx" });
 
-  it("zaehlt nur die NICHT gecachten Dateien — das ist der Unterschied zu totalBytes", () => {
+  it("zaehlt nur die NICHT gecachten Dateien — das ist der Unterschied zu sumBytes", () => {
     const files = [datei("a", 1000), datei("b", 200), datei("c", 30)];
     expect(missingBytes(files, ["a", "c"])).toBe(200);
-    expect(totalBytes(files)).toBe(1230);
+    expect(sumBytes(files)).toBe(1230);
   });
 
-  it("ist bei leerem Cache gleich totalBytes und bei vollstaendigem Cache 0", () => {
+  it("ist bei leerem Cache gleich sumBytes und bei vollstaendigem Cache 0", () => {
     const files = [datei("a", 1000), datei("b", 200)];
-    expect(missingBytes(files, [])).toBe(totalBytes(files));
+    expect(missingBytes(files, [])).toBe(sumBytes(files));
     expect(missingBytes(files, ["a", "b"])).toBe(0);
   });
 
@@ -144,7 +145,7 @@ describe("filesFor", () => {
       expect(modell.some((f) => f.key === RUNTIME_WASM.key)).toBe(false);
       expect(alle.some((f) => f.key === RUNTIME_WASM.key)).toBe(true);
       expect(alle.length).toBe(modell.length + 1);
-      expect(totalBytes(alle)).toBe(totalBytes(modell) + RUNTIME_WASM.bytes);
+      expect(sumBytes(alle)).toBe(sumBytes(modell) + RUNTIME_WASM.bytes);
     }
   });
 

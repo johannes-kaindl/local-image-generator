@@ -20,19 +20,20 @@
 // einen eigenen Suggester mitbringt; darunter setzt der Walker unseren vendorten
 // FolderSuggest ein.
 import { App, Notice, PluginSettingTab, Setting, type SettingDefinitionItem } from "obsidian";
+import { sumBytes } from "../vendor/kit/asset-bytes";
 import { STEPS } from "../core/generation";
-import { BUILTIN_MODELS, DEFAULT_ASSET_BASE_URL, filesFor, isBuiltinModelId, modelById, totalBytes, type AssetFile, type BuiltinModelId } from "../core/model-manifest";
+import { BUILTIN_MODELS, DEFAULT_ASSET_BASE_URL, filesFor, isBuiltinModelId, modelById,  type AssetFile, type BuiltinModelId } from "../core/model-manifest";
 import { DEFAULT_SETTINGS, SETTINGS_SCHEMA, type EngineChoice, type LigSettings } from "../core/settings";
 import { formatBytes, workflowProblemText, type EngineState } from "../core/viewmodel";
 import { FolderSuggest } from "../vendor/kit-obsidian/folder-suggest";
 import { localImageEndpoints, type EndpointRole } from "../core/resolve-endpoint";
-import { t } from "../vendor/kit/i18n";
+import { getLang, t } from "../vendor/kit/i18n";
 import { validateSettings } from "../vendor/kit/settings_schema";
 import { applyDestructive, confirmAction } from "../vendor/kit-obsidian/confirm";
 import { renderSettingDefinitions, settingBodyHost, refreshSettingsTab } from "../vendor/kit-obsidian/settings_walker";
 import { buildEndpointSourceSection, findEndpointManager, type EndpointSourceBaseStrings } from "../vendor/kit-obsidian/endpoint-source";
 import { deleteLegacyCache, hasLegacyCache } from "./legacy-cache";
-import { helpDefinition } from "./help-row";
+import { helpSettingDefinitionFor } from "../vendor/kit-obsidian/help-setting";
 import { renderPresetEditor } from "./preset-editor";
 import type LocalImageGeneratorPlugin from "../main";
 
@@ -78,7 +79,7 @@ export class LigSettingTab extends PluginSettingTab {
       // Modell-Zeile der eingebauten Engine: Status + Herunterladen/Abbrechen/
       // Entfernen je nach Zustand — mehrere Controls, deshalb ein render-Hatch. Bezieht sich
       // immer auf das GEWAEHLTE Modell (settings.builtinModel), nicht auf den Default.
-      name: t("settings.model.name", activeModel.label, formatBytes(totalBytes(this.modelFiles(activeModel.id)))),
+      name: t("settings.model.name", activeModel.label, formatBytes(sumBytes(this.modelFiles(activeModel.id)))),
       desc: t("settings.model.desc", activeModel.attribution, activeModel.license.name),
       render: (setting) => this.renderModel(setting),
     };
@@ -128,7 +129,8 @@ export class LigSettingTab extends PluginSettingTab {
       control: { type: "text", key: "playgroundShortcutName", placeholder: DEFAULT_SETTINGS.playgroundShortcutName },
     };
     return [
-      helpDefinition(),
+      // Hilfe-Zeile (UI-STANDARD §8): Kit-Texte im Wortlaut, Sprache des Plugins; Repo-Name = Plugin-ID.
+      helpSettingDefinitionFor({ repo: "local-image-generator", lang: getLang() }),
       {
         type: "group",
         heading: t("settings.engine.heading"),
@@ -318,7 +320,7 @@ export class LigSettingTab extends PluginSettingTab {
         }
         b.onClick(async () => {
           const ok = await confirmAction(this.app, {
-            message: t("settings.model.removeConfirm", formatBytes(totalBytes(this.modelFiles(activeModel.id)))),
+            message: t("settings.model.removeConfirm", formatBytes(sumBytes(this.modelFiles(activeModel.id)))),
             confirmLabel: t("settings.model.remove"),
             cancelLabel: t("modal.cancel"),
           });

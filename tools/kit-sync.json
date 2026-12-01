@@ -13,14 +13,22 @@
       "source": "code-kit",
       "from": "src/ts/pure",
       "modules": [
+        "asset-bytes",
         "chat-archive",
         "chat-history",
         "crop",
         "data-url",
+        "debounce",
+        "elapsed",
         "endpoint",
         "endpoint_config",
         "endpoint_diagnostics",
+        "ensure-dir",
+        "error-message",
+        "filename-policy",
         "filename-template",
+        "fold-case",
+        "folder-scope",
         "format-bytes",
         "i18n",
         "is-record",
@@ -57,8 +65,11 @@
       "source": "obsidian-kit",
       "from": "src/pure",
       "modules": [
+        "filename-sanitizer-source",
         "frontmatter",
-        "image-gen-provider"
+        "image-gen-provider",
+        "link-target",
+        "vault-path"
       ],
       "rewrite": [
         [
@@ -89,6 +100,7 @@
       "modules": [
         "clock",
         "confirm",
+        "create-note",
         "crop-modal",
         "endpoint-secrets",
         "endpoint-source",
@@ -97,14 +109,21 @@
         "hub",
         "image-crop",
         "model-picker",
+        "open-note",
+        "path-reservation",
         "plugin-api",
         "plugin-settings",
+        "resolve-link",
+        "safe-file-name",
         "secrets",
         "segmented-control",
         "setting-body-host",
         "settings_walker",
         "shortcuts-bridge",
-        "text-socket"
+        "sidebar-view",
+        "text-socket",
+        "vault-folder",
+        "watch-folder"
       ],
       "rewrite": [
         [

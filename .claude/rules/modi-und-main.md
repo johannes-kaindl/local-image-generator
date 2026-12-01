@@ -38,7 +38,7 @@ Gotchas zu `src/main.ts` (Routing nach `settings.engine`, Fremdläufe), zu den v
   verlangt genau das, wie bei den anderen drei Backends) und LOESCHT die Rohdatei danach
   (`fileManager.trashFile`) — sonst laege ein Duplikat im Vault: die Panel-Pipeline
   schreibt das zurueckgegebene Base64-Bild ohnehin noch einmal an den ueblichen Zielpfad
-  (`resolveImagePath()`, korrekte Namensgebung/Dedup). Der Zielordner fuer `expectFile` ist
+  (`writeImage()` mit `imageFolder()`, korrekte Namensgebung/Dedup). Der Zielordner fuer `expectFile` ist
   bewusst `settings.outputFolder` — dieselbe Ablage wie der Rest des Plugins, kein eigenes
   Zielordner-Setting (Auftrag Welle 13: „bestehende Attachment-Logik nutzen").
 - **Endpunkte koennen seit 0.15.0 vom LLM Endpoint Manager kommen — zwei ROLLEN an einem

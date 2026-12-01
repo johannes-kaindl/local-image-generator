@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { sumBytes } from "../src/vendor/kit/asset-bytes";
 import { registerI18n } from "../src/i18n/strings";
 import { setLang } from "../src/vendor/kit/i18n";
-import { buildViewModel, formatBytes, formatElapsed, partialDownloadLabel, workflowStepsFor, type GenParams, type PanelState } from "../src/core/viewmodel";
-import { assetsFor, RUNTIME_WASM, totalBytes } from "../src/core/model-manifest";
+import { buildViewModel, formatBytes, partialDownloadLabel, workflowStepsFor, type GenParams, type PanelState } from "../src/core/viewmodel";
+import { assetsFor, RUNTIME_WASM } from "../src/core/model-manifest";
 import { libraryFrom, type LibraryState } from "../src/core/comfy/library";
 import sdxlFixture from "./fixtures/comfy-sdxl.json";
 
@@ -112,8 +113,9 @@ describe("buildViewModel — run state", () => {
   });
 
   it("generating ohne pct: Text enthält verstrichene Zeit", () => {
+    // Sekunden aus dem Lauf, Anzeige ueber code-kit `formatElapsed` (Millisekunden, „mm:ss“, ab einer Stunde „h:mm:ss“).
     const vm = buildViewModel({ ...base, run: { kind: "generating", pct: null, elapsedSec: 65 } });
-    expect(vm.status.text).toContain("1:05");
+    expect(vm.status.text).toContain("(01:05)");
     expect(vm.generateEnabled).toBe(false);
   });
 
@@ -197,12 +199,10 @@ describe("buildViewModel — Generate-Gating (unverändertes Rezept)", () => {
   });
 });
 
-describe("formatElapsed", () => {
-  it("formatiert Sekunden als m:ss", () => {
-    expect(formatElapsed(0)).toBe("0:00");
-    expect(formatElapsed(5)).toBe("0:05");
-    expect(formatElapsed(65)).toBe("1:05");
-    expect(formatElapsed(3661)).toBe("61:01");
+describe("Laufzeit in der Statuszeile (code-kit formatElapsed)", () => {
+  it("Modell laden: Sekunden werden zu mm:ss, ab einer Stunde h:mm:ss", () => {
+    expect(buildViewModel({ ...base, run: { kind: "loading-model", elapsedSec: 5 } }).status.text).toContain("(00:05)");
+    expect(buildViewModel({ ...base, run: { kind: "loading-model", elapsedSec: 3661 } }).status.text).toContain("(1:01:01)");
   });
 });
 
@@ -297,8 +297,8 @@ describe("buildViewModel — builtin engine (0.6)", () => {
   // gewaehlt und nicht gecacht zeigte Panel und Download-Knopf 2,5 GB und luden tatsaechlich
   // 6,4 GB. Der Name war zusaetzlich als Literal "SD-Turbo" im String hartkodiert.
   it("builtin/not-downloaded nennt Name UND Groesse des GEWAEHLTEN Modells, nicht des Default", () => {
-    const sdTurboSize = formatBytes(totalBytes([...assetsFor("sd-turbo"), RUNTIME_WASM]));
-    const sdxlTurboSize = formatBytes(totalBytes([...assetsFor("sdxl-turbo"), RUNTIME_WASM]));
+    const sdTurboSize = formatBytes(sumBytes([...assetsFor("sd-turbo"), RUNTIME_WASM]));
+    const sdxlTurboSize = formatBytes(sumBytes([...assetsFor("sdxl-turbo"), RUNTIME_WASM]));
     expect(sdxlTurboSize).not.toBe(sdTurboSize); // die Faelle muessen sich ueberhaupt unterscheiden
 
     const sdVm = buildViewModel({ ...builtin, builtinModel: "sd-turbo" });
@@ -316,7 +316,7 @@ describe("buildViewModel — builtin engine (0.6)", () => {
   // Bestandsinstallation als `not-downloaded`, obwohl ihr nur EINE Datei fehlt. Panel und Knopf
   // nannten trotzdem die Gesamtgroesse — ein SDXL-Nutzer liest "7,1 GB" fuer 137 MB und bricht ab.
   it("builtin/not-downloaded nennt die FEHLENDEN Bytes, wenn nur ein Teil nachzuladen ist", () => {
-    const gesamt = formatBytes(totalBytes([...assetsFor("sdxl-turbo"), RUNTIME_WASM]));
+    const gesamt = formatBytes(sumBytes([...assetsFor("sdxl-turbo"), RUNTIME_WASM]));
     const fehlend = formatBytes(137_000_000);
     expect(fehlend).not.toBe(gesamt);
 
@@ -330,8 +330,8 @@ describe("buildViewModel — builtin engine (0.6)", () => {
   });
 
   it("faellt auf die Gesamtgroesse zurueck, wenn nichts im Cache liegt oder die Zahl unbekannt ist", () => {
-    const gesamt = formatBytes(totalBytes([...assetsFor("sdxl-turbo"), RUNTIME_WASM]));
-    const voll = totalBytes([...assetsFor("sdxl-turbo"), RUNTIME_WASM]);
+    const gesamt = formatBytes(sumBytes([...assetsFor("sdxl-turbo"), RUNTIME_WASM]));
+    const voll = sumBytes([...assetsFor("sdxl-turbo"), RUNTIME_WASM]);
 
     // (a) unbekannt: der Zustand ist noch nicht gemessen — keine erfundene Teilzahl.
     const unbekannt = buildViewModel({ ...builtin, builtinModel: "sdxl-turbo", missingBytes: null });

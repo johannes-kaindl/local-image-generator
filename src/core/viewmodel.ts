@@ -1,9 +1,11 @@
 // State → ViewModel als pure Funktion (UI-STANDARD §6). Die View rendert nur das
 // ViewModel, trifft keine Entscheidungen.
 import { getLang, t } from "../vendor/kit/i18n";
+import { formatElapsed } from "../vendor/kit/elapsed";
+import { sumBytes } from "../vendor/kit/asset-bytes";
 import { formatBytes as kitFormatBytes } from "../vendor/kit/format-bytes";
 import { backendCapabilities, toBackendContext, type ComfyTask, type SizeOption } from "./generation";
-import { filesFor, modelById, totalBytes, type BuiltinModelId } from "./model-manifest";
+import { filesFor, modelById,  type BuiltinModelId } from "./model-manifest";
 import { activeEntry, entriesOf, type ActiveWorkflow, type LibraryState, type WorkflowProblem } from "./comfy/library";
 import type { EngineChoice } from "./settings";
 import type { WorkflowRole } from "./comfy/workflow";
@@ -231,13 +233,6 @@ export function formatBytes(n: number): string {
   return kitFormatBytes(n, { decimalSeparator: getLang() === "de" ? "," : "." });
 }
 
-/** Sekunden als "m:ss" (kein echter Fortschritt — nur ein Lebensbeweis während der
- *  GPU-Ladephase). */
-export function formatElapsed(totalSec: number): string {
-  const m = Math.floor(totalSec / 60);
-  const s = totalSec % 60;
-  return `${m}:${String(s).padStart(2, "0")}`;
-}
 
 /** Prüft, ob Prompt/Negativ-Prompt/Seed/Steps/CFG/Größe UND das aktuell auf dem Server
  *  geladene Modell exakt dem zuletzt erzeugten Bild entsprechen — ein erneuter Klick auf
@@ -413,11 +408,11 @@ function engineStatus(s: PanelState): PanelViewModel["status"] {
 
 function runStatus(s: PanelState): PanelViewModel["status"] {
   if (s.run.kind === "contacting") return { icon: "loader", text: t("status.contacting"), cls: "is-checking" };
-  if (s.run.kind === "loading-model") return { icon: "loader", text: t("status.loadingModel", formatElapsed(s.run.elapsedSec)), cls: "is-checking" };
+  if (s.run.kind === "loading-model") return { icon: "loader", text: t("status.loadingModel", formatElapsed(s.run.elapsedSec * 1000)), cls: "is-checking" };
   if (s.run.kind === "generating")
     return s.run.pct !== null
       ? { icon: "loader", text: t("status.generatingPct", s.run.pct), cls: "is-checking" }
-      : { icon: "loader", text: t("status.generatingElapsed", formatElapsed(s.run.elapsedSec)), cls: "is-checking" };
+      : { icon: "loader", text: t("status.generatingElapsed", formatElapsed(s.run.elapsedSec * 1000)), cls: "is-checking" };
   if (s.run.kind === "external")
     return s.run.pct !== null
       ? { icon: "loader", text: t("status.externalRunPct", s.run.pct), cls: "is-checking" }
@@ -457,7 +452,7 @@ function engineEmpty(s: PanelState, busy: boolean): PanelViewModel["empty"] {
     // tatsaechlich 6,4 GB. `assetsFor(s.builtinModel)` traegt keine Runtime-WASM
     // (Vertrag von assetsFor, siehe AGENTS.md), die haengt jeder Aufrufer selbst an.
     const model = modelById(s.builtinModel);
-    const gesamt = totalBytes(filesFor(s.builtinModel));
+    const gesamt = sumBytes(filesFor(s.builtinModel));
     const size = formatBytes(gesamt);
     const fehlend = partialDownloadLabel(s.missingBytes, gesamt);
     if (fehlend !== null) {

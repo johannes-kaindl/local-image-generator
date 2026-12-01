@@ -86,7 +86,8 @@ import { warteBis } from "../../tools/obsidian-cdp/warten.js";
 // hat (fehlender Vergleichsstand) — eine fehlende Umgebung ist kein Befund (CORE-TEST-02 g).
 import { buildHerkunft, requireEigenerBuild } from "../../tools/obsidian-cdp/vault.js";
 import { DENOISING, SIZES, STEPS } from "../src/core/generation";
-import { BUILTIN_MODELS, DEFAULT_BUILTIN_MODEL_ID, RUNTIME_WASM, assetsFor, cacheKey, filesFor, totalBytes, type BuiltinModelId } from "../src/core/model-manifest";
+import { BUILTIN_MODELS, DEFAULT_BUILTIN_MODEL_ID, RUNTIME_WASM, assetsFor, cacheKey, filesFor, type BuiltinModelId } from "../src/core/model-manifest";
+import { sumBytes } from "../src/vendor/kit/asset-bytes";
 import { IMAGE_GENERATION_API_VERSION } from "../src/core/plugin-api";
 import { formatBytes } from "../src/core/viewmodel";
 import { registerI18n } from "../src/i18n/strings";
@@ -411,7 +412,7 @@ async function runPartialDownloadCheck(cdp: Cdp): Promise<void> {
     nichtGemessen(NAME_28, `kein vae_encoder in assetsFor(${DEFAULT_BUILTIN_MODEL_ID}) — Manifest umbenannt?`);
     return;
   }
-  const gesamtText = formatBytes(totalBytes(files));
+  const gesamtText = formatBytes(sumBytes(files));
   const fehlendText = formatBytes(encoder.bytes);
   if (gesamtText === fehlendText) {
     nichtGemessen(NAME_28, `Gesamt- und Teilgroesse formatieren gleich (${gesamtText}) — der Punkt koennte nichts unterscheiden`);
@@ -558,7 +559,7 @@ async function runBuiltinChecks(cdp: Cdp, assetsBase: string, generateTimeoutMs:
     // Teil-Nachladung und schrieb „Fehlende 2.6 GB herunterladen" — wahr und irrefuehrend
     // zugleich. Hier steht die Erwartung, die das ausschliesst; die Teil-Formulierung misst
     // Punkt 28 an dem Zustand, der sie verdient.
-    const ctaErwartet = t("empty.downloadCta", formatBytes(totalBytes(filesFor(DEFAULT_BUILTIN_MODEL_ID))));
+    const ctaErwartet = t("empty.downloadCta", formatBytes(sumBytes(filesFor(DEFAULT_BUILTIN_MODEL_ID))));
     record(
       "13. Engine auf „Eingebaut“ — Panel zeigt den Modellzustand",
       st?.kind === "not-downloaded" && status13 === notDownloaded && negHidden && ctaLabel === ctaErwartet,
@@ -590,7 +591,7 @@ async function runBuiltinChecks(cdp: Cdp, assetsBase: string, generateTimeoutMs:
     // Frist proportional zum Modell — Punkt 13 hat es oben auf DEFAULT_BUILTIN_MODEL_ID
     // (sd-turbo) ETABLIERT, hier nicht erneut aus data.json lesen. Siehe downloadDeadlineMs()
     // für die Herleitung.
-    const downloadDeadline14 = downloadDeadlineMs(totalBytes(filesFor(DEFAULT_BUILTIN_MODEL_ID)));
+    const downloadDeadline14 = downloadDeadlineMs(sumBytes(filesFor(DEFAULT_BUILTIN_MODEL_ID)));
     await klick(cdp, `document.querySelector(".lig-empty button")`);
     let sawProgress = false;
     const done14 = await warteBis(
@@ -1899,10 +1900,10 @@ function mockAssetCounts(): Record<string, number> | null {
 }
 
 /** Formatierter Name der Modell-Zeile im Settings-Tab, wie `settings-tab.ts` ihn baut
- *  (`t("settings.model.name", label, formatBytes(totalBytes(modelFiles(id))))`) — dieselbe
+ *  (`t("settings.model.name", label, formatBytes(sumBytes(modelFiles(id))))`) — dieselbe
  *  Quelle wie das Plugin selbst, kein zweiter, driftender Erwartungswert im Treiber. */
 function modelRowName(id: BuiltinModelId): string {
-  const bytes = totalBytes(filesFor(id));
+  const bytes = sumBytes(filesFor(id));
   return t("settings.model.name", BUILTIN_MODELS[id].label, formatBytes(bytes));
 }
 
@@ -3727,7 +3728,7 @@ async function main(): Promise<void> {
     // Summe der Modelle plus 1024 MB für den Rest des Profils; ein Wachstum darüber (Cache, der je Lauf neue Einträge anlegt) bleibt ein Rot.
     // Ohne `--builtin` gilt weiter der Standard. Eine gesetzte Umgebungsvariable gewinnt.
     const modelleMB = Math.ceil(
-      (Object.keys(BUILTIN_MODELS) as BuiltinModelId[]).reduce((summe, id) => summe + totalBytes(filesFor(id)), 0) / (1024 * 1024),
+      (Object.keys(BUILTIN_MODELS) as BuiltinModelId[]).reduce((summe, id) => summe + sumBytes(filesFor(id)), 0) / (1024 * 1024),
     );
     process.env.OBSIDIAN_CDP_PROFIL_GRENZE_MB ??= String(modelleMB + 1024);
   }

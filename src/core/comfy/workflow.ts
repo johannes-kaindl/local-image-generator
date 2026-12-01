@@ -134,7 +134,7 @@ export interface PatchValues {
  *  Ein Aufruf mit gecachten Slots gegen einen neu geladenen Graphen produziert undefined.
  *  Die Non-null-Assertions in dieser Funktion beruhen darauf, dass dieser Vertrag eingehalten wird. */
 export function patchWorkflow(graph: ComfyGraph, slots: WorkflowSlots, v: PatchValues): ComfyGraph {
-  const out = JSON.parse(JSON.stringify(graph)) as ComfyGraph;
+  const out = structuredClone(graph);
 
   out[slots.positive]!.inputs.text = v.prompt;
   out[slots.negative]!.inputs.text = v.negativePrompt;
@@ -306,7 +306,7 @@ export function patchEdit(
   slots: EditSlots,
   v: { prompt: string; seed: number; steps: number; imageName: string },
 ): ComfyGraph {
-  const out = JSON.parse(JSON.stringify(graph)) as ComfyGraph;
+  const out = structuredClone(graph);
   out[slots.prompt]!.inputs.text = v.prompt;
   out[slots.sampler]!.inputs[slots.seedField] = v.seed;
   out[slots.sampler]!.inputs[slots.stepsField] = v.steps;
@@ -322,7 +322,7 @@ export function patchUpscale(
   slots: UpscaleSlots,
   v: { imageName: string; width: number; height: number },
 ): ComfyGraph {
-  const out = JSON.parse(JSON.stringify(graph)) as ComfyGraph;
+  const out = structuredClone(graph);
   out[slots.image]!.inputs.image = v.imageName;
   if (slots.prescale !== null) {
     out[slots.prescale]!.inputs.width = v.width;

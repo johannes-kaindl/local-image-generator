@@ -2,6 +2,7 @@
 import { Notice, Setting } from "obsidian";
 import type { StylePreset } from "../core/settings";
 import { t } from "../vendor/kit/i18n";
+import { errorMessage } from "../vendor/kit/error-message";
 
 export interface PresetEditorHost {
   getPresets(): StylePreset[];
@@ -20,7 +21,7 @@ async function apply(host: PresetEditorHost, next: StylePreset[], rerender: bool
     await host.setPresets(next);
     if (rerender) host.rerender();
   } catch (e) {
-    new Notice(t("notice.saveFailed", e instanceof Error ? e.message : String(e)));
+    new Notice(t("notice.saveFailed", errorMessage(e)));
     host.rerender();
   }
 }

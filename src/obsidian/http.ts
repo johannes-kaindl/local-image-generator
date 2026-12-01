@@ -2,6 +2,7 @@
 // damit A1111Client pure bleibt. Muster: yijing-oracle/src/obsidian/http.ts.
 import { requestUrl } from "obsidian";
 import { withTimeout } from "../vendor/kit/timeout";
+import { bytesToBase64 } from "../vendor/kit/data-url";
 import { type ComfyTransport } from "../core/comfy/client";
 import { openTextSocket } from "../vendor/kit-obsidian/text-socket";
 
@@ -61,10 +62,7 @@ export async function httpPostBytes(url: string, body: Uint8Array, contentType: 
 export async function httpGetBase64(url: string, timeoutMs = 1_800_000): Promise<{ status: number; base64: string }> {
   const raced = await withTimeout(
     requestUrl({ url, throw: false }).then((r) => {
-      const bytes = new Uint8Array(r.arrayBuffer);
-      let bin = "";
-      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]!);
-      return { status: r.status, base64: r.status === 200 ? btoa(bin) : "" } as const;
+      return { status: r.status, base64: r.status === 200 ? bytesToBase64(new Uint8Array(r.arrayBuffer)) : "" } as const;
     }),
     timeoutMs,
     window,

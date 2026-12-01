@@ -5,7 +5,7 @@
 // laufen ZUERST im onload, vor addSettingTab/registerView/addRibbonIcon/addCommand — sonst
 // rendern die ersten t()-Aufrufe rohe Keys.
 import { arrayBufferToBase64, getLanguage, MarkdownView, normalizePath, Notice, Plugin, TFile, TFolder } from "obsidian";
-import { dedupeFilename, dirOf, imageFilenameFor, noteFilenameFor } from "./core/filename";
+import { imageFilenameFor, noteFilenameFor } from "./core/filename";
 import { deleteEntry, pushHistory } from "./core/history";
 import { registerI18n } from "./i18n/strings";
 import { buildImageNote } from "./core/note";
@@ -17,7 +17,7 @@ import {
   DEFAULT_BUILTIN_MODEL_ID,
   modelById,
   missingBytes,
-  totalBytes,
+  
   type AssetFile,
   type BuiltinModel,
   type BuiltinModelId,
@@ -62,6 +62,19 @@ import { GeneratorView, VIEW_TYPE, type PanelRecipe, type ViewHost } from "./obs
 import { mergeSettings } from "./vendor/kit/settings";
 import { validateSettings } from "./vendor/kit/settings_schema";
 import { pickLang, setLang, t } from "./vendor/kit/i18n";
+import { errorMessage } from "./vendor/kit/error-message";
+import { sumBytes } from "./vendor/kit/asset-bytes";
+import { withTimeout } from "./vendor/kit/timeout";
+import { firstFreeName } from "./vendor/kit/filename-policy";
+import { splitFileName } from "./vendor/kit/rel-path";
+import { vaultDirname } from "./vendor/kit/vault-path";
+import { createNote } from "./vendor/kit-obsidian/create-note";
+import { pathReserved, reservePath } from "./vendor/kit-obsidian/path-reservation";
+import { ensureVaultFolder } from "./vendor/kit-obsidian/vault-folder";
+import { openNote } from "./vendor/kit-obsidian/open-note";
+import { openSidebarView } from "./vendor/kit-obsidian/sidebar-view";
+import { openPluginSettings } from "./vendor/kit-obsidian/plugin-settings";
+import { watchFolder } from "./vendor/kit-obsidian/watch-folder";
 
 /** Wie lange `onload` auf Server-Pruefung und Workflow-Lesen wartet, damit `api.status()` gleich nach dem Start den echten Stand kennt. */
 const START_PRUEFUNG_MS = 1000;
@@ -136,7 +149,6 @@ export default class LocalImageGeneratorPlugin extends Plugin {
   };
 
   /** Entprellung des Ordner-Watchers (comfy-Modus). */
-  private libraryReloadTimer = 0;
   private libraryLoadSeq = 0;
 
   async onload(): Promise<void> {
@@ -271,11 +283,8 @@ export default class LocalImageGeneratorPlugin extends Plugin {
       cancelDownload: () => this.cancelDownload(),
       setBuiltinModel: (id) => void this.setBuiltinModel(id),
       saveImage: (mode) => void this.saveImage(mode),
-      openSettings: () => {
-        const setting = (this.app as unknown as { setting: { open(): void; openTabById(id: string): void } }).setting;
-        setting.open();
-        setting.openTabById("local-image-generator");
-      },
+      // Kit-Baustein; ein `false` (kein Einstellungsfenster) bleibt still wie bisher und wie im Kit-eigenen Aufruf (`endpoint-source`).
+      openSettings: () => void openPluginSettings(this.app, this.manifest.id),
       restoreRecipe: (entry) => {
         // Die Vorlage gehoert zum Rezept — aber nur, wenn die Datei noch da ist. Ein
         // stillschweigend als txt2img wieder aufgelegter img2img-Eintrag waere genau die
@@ -359,27 +368,16 @@ export default class LocalImageGeneratorPlugin extends Plugin {
       this.app.workspace.onLayoutReady(() => { if (this.state.comfyLibrary.kind !== "ok") void this.loadComfyLibrary(); });
     }
     // Der Ordner ist das Bedienelement: ein hineingelegter, geaenderter oder geloeschter Workflow erscheint ohne Neustart.
-    const onVaultChange = (path: string, oldPath?: string): void => {
-      if (this.settings.engine !== "comfy") return;
-      const folder = this.comfyFolderPath();
-      if (folder === null) return;
-      // Dieselbe Normalisierung wie beim Laden (`comfyFolderPath`): ein Ordner mit „/“ vorn oder hinten fand sonst
-      // Dateien, aber der Waechter sah deren Aenderungen nie. Die Vault-Wurzel („/“) hat Kinder ohne „/“ im Pfad.
-      const inFolder = (p: string | undefined): boolean =>
-        p !== undefined && (folder === "/" ? !p.includes("/") : p === folder || p.startsWith(`${folder}/`));
-      if (!inFolder(path) && !inFolder(oldPath)) return;
-      window.clearTimeout(this.libraryReloadTimer);
-      this.libraryReloadTimer = window.setTimeout(() => void this.loadComfyLibrary(), 300);
-    };
-    this.registerEvent(this.app.vault.on("create", (f) => onVaultChange(f.path)));
-    this.registerEvent(this.app.vault.on("modify", (f) => onVaultChange(f.path)));
-    this.registerEvent(this.app.vault.on("delete", (f) => onVaultChange(f.path)));
-    this.registerEvent(this.app.vault.on("rename", (f, old) => onVaultChange(f.path, old)));
+    // Kit-Baustein `watchFolder`: Ordner je Ereignis aus derselben Normalisierung wie beim Laden (`comfyFolderPath`),
+    // Umbenennen zaehlt mit altem oder neuem Pfad, Entprellen 300 ms, Zeitgeber beim Entladen geraeumt. `root: true`,
+    // weil „/“ die Vault-Wurzel ist; ohne Ordner oder ausserhalb des comfy-Modus faellt der Rueckruf leer aus.
+    // `recursive: false`: `loadComfyLibrary` liest nur die direkten Kinder, eine Aenderung in einem Unterordner aendert nichts.
+    watchFolder(this.app, this, { folder: () => this.comfyFolderPath() ?? "", root: true, recursive: false }, () => {
+      if (this.settings.engine !== "comfy" || this.comfyFolderPath() === null) return;
+      void this.loadComfyLibrary();
+    });
     if (startPruefungen.length > 0) {
-      await Promise.race([
-        Promise.allSettled(startPruefungen),
-        new Promise<void>((resolve) => { window.setTimeout(resolve, START_PRUEFUNG_MS); }),
-      ]);
+      await withTimeout(Promise.allSettled(startPruefungen), START_PRUEFUNG_MS, window);
     }
     // Einmalig pro Session (onload läuft genau einmal pro Plugin-Ladevorgang, nicht pro
     // Settings-Tab-Öffnung): Bestandsinstallationen können noch ~2,5 GB alte SD-Turbo-
@@ -503,7 +501,7 @@ export default class LocalImageGeneratorPlugin extends Plugin {
       this.state.initCrop = crop;
       this.refreshViews();
     } catch (e) {
-      new Notice(t("notice.saveFailed", e instanceof Error ? e.message : String(e)));
+      new Notice(t("notice.saveFailed", errorMessage(e)));
     }
   }
 
@@ -516,10 +514,9 @@ export default class LocalImageGeneratorPlugin extends Plugin {
     if (!img) return;
     let file: TFile;
     try {
-      const path = await this.resolveImagePath(imageFilenameFor(img.params));
-      file = await this.app.vault.createBinary(path, dataUrlToBytes(img.dataUrl).buffer as ArrayBuffer);
+      file = await this.writeImage(this.imageFolder(), imageFilenameFor(img.params), dataUrlToBytes(img.dataUrl).buffer as ArrayBuffer);
     } catch (e) {
-      new Notice(t("notice.saveFailed", e instanceof Error ? e.message : String(e)));
+      new Notice(t("notice.saveFailed", errorMessage(e)));
       return;
     }
     new Notice(t("notice.saved", file.path));
@@ -538,10 +535,9 @@ export default class LocalImageGeneratorPlugin extends Plugin {
     const params = genParamsOfApi(image.params);
     let file: TFile;
     try {
-      const path = await this.resolveImagePath(imageFilenameFor(params));
-      file = await this.app.vault.createBinary(path, dataUrlToBytes(`data:image/png;base64,${image.base64}`).buffer as ArrayBuffer);
+      file = await this.writeImage(this.imageFolder(), imageFilenameFor(params), dataUrlToBytes(`data:image/png;base64,${image.base64}`).buffer as ArrayBuffer);
     } catch (e) {
-      return { ok: false, reason: "write-failed", message: e instanceof Error ? e.message : String(e) };
+      return { ok: false, reason: "write-failed", message: errorMessage(e) };
     }
     if (!createNote) return { ok: true, imagePath: file.path, notePath: null };
     // Ab hier ist das Bild bereits geschrieben. Ein Fehler in der Notiz darf es NICHT
@@ -557,11 +553,11 @@ export default class LocalImageGeneratorPlugin extends Plugin {
   }
 
   /** Kit-Vertrag `image-gen-provider::generateImage` (Auftrag E, Welle 13): schreibt in
-   *  einen vom AUFRUFER benannten Ordner — anders als `resolveImagePath()`, das immer
+   *  einen vom AUFRUFER benannten Ordner — anders als `imageFolder()`, das immer
    *  `settings.outputFolder` verwendet. Ein Fremdplugin (Koda, yijing, epub-exporter, …)
    *  bekommt so seinen eigenen Zielordner, statt in den lig-eigenen Ordner DIESES Nutzers zu
    *  schreiben. Legt den Ordner an, dedupt Kollisionen — dieselbe Logik wie der
-   *  outputFolder-Zweig in `resolveImagePath()`, nur mit einem uebergebenen statt einem
+   *  outputFolder-Zweig in `writeImage()`, nur mit einem uebergebenen statt einem
    *  konfigurierten Ordner (leer = Vault-Wurzel, kein Attachment-Sonderfall: der ist eine
    *  Zusage an DIESEN Nutzer, kein genereller Vertrag). */
   private async saveToFolder(
@@ -571,19 +567,10 @@ export default class LocalImageGeneratorPlugin extends Plugin {
   ): Promise<string | { ok: false; message: string }> {
     if (this.unloaded) return { ok: false, message: "plugin unloaded" };
     try {
-      const clean = normalizePath(folder.trim());
-      if (clean !== "" && !(this.app.vault.getAbstractFileByPath(clean) instanceof TFolder)) {
-        await this.app.vault.createFolder(clean).catch(() => undefined);
-      }
-      const filename = imageFilenameFor(params);
-      const path = dedupeFilename(
-        normalizePath(clean === "" ? filename : `${clean}/${filename}`),
-        (p) => this.app.vault.getAbstractFileByPath(p) !== null,
-      );
-      const file = await this.app.vault.createBinary(path, dataUrlToBytes(`data:image/png;base64,${base64}`).buffer as ArrayBuffer);
+      const file = await this.writeImage(folder, imageFilenameFor(params), dataUrlToBytes(`data:image/png;base64,${base64}`).buffer as ArrayBuffer);
       return file.path;
     } catch (e) {
-      return { ok: false, message: e instanceof Error ? e.message : String(e) };
+      return { ok: false, message: errorMessage(e) };
     }
   }
 
@@ -668,7 +655,7 @@ export default class LocalImageGeneratorPlugin extends Plugin {
     if (this.downloadAbort) return;
     const m = this.activeModel();
     if (m.id !== DEFAULT_BUILTIN_MODEL_ID) {
-      const gesamt = totalBytes(this.activeFiles());
+      const gesamt = sumBytes(this.activeFiles());
       // Zahl UND Entscheidung kommen von dort, wo der Knopf sie herhat: aus dem State und aus
       // `partialDownloadLabel()`. Ein Dialog, der eine andere Zahl nennt als der Knopf, der ihn
       // geoeffnet hat, sieht wie ein Fehler aus — und eine zweite Kopie der Bedingung waere
@@ -716,7 +703,7 @@ export default class LocalImageGeneratorPlugin extends Plugin {
       } else if (e instanceof IntegrityError) {
         this.setEngineState({ kind: "error", message: t("engine.integrityError", e.file.path) });
       } else {
-        this.setEngineState({ kind: "error", message: e instanceof Error ? e.message : String(e) });
+        this.setEngineState({ kind: "error", message: errorMessage(e) });
       }
       return;
     } finally {
@@ -960,16 +947,7 @@ export default class LocalImageGeneratorPlugin extends Plugin {
   }
 
   private async activateView(): Promise<void> {
-    const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE)[0];
-    if (existing) {
-      await this.app.workspace.revealLeaf(existing);
-      return;
-    }
-    const leaf = this.app.workspace.getRightLeaf(false);
-    if (leaf) {
-      await leaf.setViewState({ type: VIEW_TYPE, active: true });
-      await this.app.workspace.revealLeaf(leaf);
-    }
+    await openSidebarView(this.app.workspace, VIEW_TYPE);
   }
 
   /** Rechnet ein Bild — bereits gehärtete Parameter, Backend-Wahl, Sekundentakt und
@@ -1132,7 +1110,7 @@ export default class LocalImageGeneratorPlugin extends Plugin {
       return { ok: true, ...out };
     } catch (e) {
       phase = "done";
-      const msg = e instanceof Error ? e.message : String(e);
+      const msg = errorMessage(e);
       if (this.unloaded) return { ok: false, message: msg };
       // Ein Fremdlauf hinterlaesst im Panel KEINE Spur — weder bei Erfolg (idle, oben) noch
       // bei Fehler. Ohne diese Unterscheidung zeigte die Statuszeile die rohe Backend-Meldung
@@ -1245,48 +1223,66 @@ export default class LocalImageGeneratorPlugin extends Plugin {
     }
   }
 
-  private async resolveImagePath(filename: string): Promise<string> {
-    if (this.settings.outputFolder === "") {
-      const fm = this.app.fileManager as unknown as {
-        getAvailablePathForAttachment(name: string): Promise<string>;
-      };
-      return fm.getAvailablePathForAttachment(filename);
-    }
-    const folder = normalizePath(this.settings.outputFolder);
-    if (!(this.app.vault.getAbstractFileByPath(folder) instanceof TFolder)) {
-      await this.app.vault.createFolder(folder).catch(() => undefined);
-    }
-    // Kollisions-Dedup: getAvailablePathForAttachment übernimmt das im leeren-Ordner-
-    // Fall; für einen expliziten outputFolder müssen wir selbst -2, -3, … anhängen.
-    return dedupeFilename(
-      normalizePath(`${folder}/${filename}`),
-      (p) => this.app.vault.getAbstractFileByPath(p) !== null,
-    );
+  /** Zielordner der eigenen Bilder: `null` heisst Obsidians Anhang-Ort (Einstellung leer), sonst `outputFolder`. */
+  private imageFolder(): string | null {
+    return this.settings.outputFolder === "" ? null : this.settings.outputFolder;
   }
 
-  // Ergebnis-Notiz neben/statt dem Bild anlegen. Spiegelt resolveImagePath: fehlender
-  // Zielordner wird angelegt, Kollisionen bekommen -2, -3, … angehängt.
+  /** Ein Bild anlegen, ohne etwas zu ueberschreiben. Ordner samt Eltern ueber `ensureVaultFolder` (Kit; der Pfad kommt in
+   *  der Schreibung zurueck, die der Vault schon kennt), freier Name `-2`, `-3` … (`firstFreeName`, Stil `dash`: die
+   *  Bildnamen tragen keine Leerzeichen), `null` = Obsidians Anhang-Ort samt dessen Nummerierung. Der Pfad ist zwischen
+   *  Pruefung und `createBinary` reserviert (`path-reservation`, Kit): zwei gleichzeitige Aufrufe mit demselben Namen
+   *  ueberschreiben sonst still (gemessen am Kit, Obsidian 1.15). Wirft mit Meldung, wie `createBinary` es tat. */
+  private async writeImage(folder: string | null, filename: string, bytes: ArrayBuffer): Promise<TFile> {
+    const { app } = this;
+    for (let i = 0; i < 8; i++) {
+      let path: string;
+      if (folder === null) {
+        const fm = app.fileManager as unknown as { getAvailablePathForAttachment(name: string): Promise<string> };
+        path = await fm.getAvailablePathForAttachment(filename);
+      } else {
+        const made = await ensureVaultFolder(app, folder);
+        if (!made.ok) throw new Error(made.message);
+        const want = made.path === "" ? filename : `${made.path}/${filename}`;
+        path = firstFreeName(want, "file", (p) => app.vault.getAbstractFileByPath(p) !== null || pathReserved(app, p) !== null, { style: "dash" });
+      }
+      const release = reservePath(app, path);
+      if (release === null) {
+        await pathReserved(app, path);
+        continue;
+      }
+      try {
+        if (await app.vault.adapter.exists(path)) continue;
+        return await app.vault.createBinary(path, bytes);
+      } finally {
+        release();
+      }
+    }
+    throw new Error(`no free file name for ${filename}`);
+  }
+
+  /** Ergebnis-Notiz neben (oder statt im Notiz-Ordner) dem Bild: Kit-Baustein `createNote` (Ordner samt Eltern, Name durch
+   *  `safeFileName`, freier Name ` 2`, ` 3` …, Reservierung gegen gleichzeitiges Anlegen). Wirft mit der Meldung des
+   *  Bausteins, damit die Aufrufer wie bisher `notice.noteFailed` bzw. `notePath: null` melden. */
   private async createNote(params: GenParams, imagePath: string): Promise<TFile> {
     const configured = this.settings.noteFolder.trim();
-    const folder = configured === "" ? dirOf(imagePath) : normalizePath(configured);
-    if (folder !== "" && !(this.app.vault.getAbstractFileByPath(folder) instanceof TFolder)) {
-      await this.app.vault.createFolder(folder).catch(() => undefined);
-    }
-    const name = noteFilenameFor(params);
-    const path = dedupeFilename(
-      folder === "" ? name : normalizePath(`${folder}/${name}`),
-      (p) => this.app.vault.getAbstractFileByPath(p) !== null,
-    );
-    return this.app.vault.create(path, buildImageNote(params, imagePath));
+    const made = await createNote(this.app, {
+      folder: configured === "" ? vaultDirname(imagePath) : configured,
+      name: splitFileName(noteFilenameFor(params)).stem,
+      content: buildImageNote(params, imagePath),
+      caller: this.manifest.id,
+    });
+    if (!made.ok) throw new Error(made.message);
+    return made.file;
   }
 
   // Das Öffnen ist Komfort, kein Ergebnis: schlägt es fehl, liegt die Datei trotzdem im
-  // Vault. Der Fehler wird deshalb geschluckt — die "Saved: <Pfad>"-Meldung des Aufrufers
+  // Vault. `openNote` (Kit) wirft nie, das Ergebnis wird deshalb nicht gelesen — die "Saved: <Pfad>"-Meldung des Aufrufers
   // sagt, wo sie ist. Ein Öffnen-Fehler darf weder das Ergebnis entwerten (Nur-Bild-Pfad:
   // gar keine Meldung) noch es falsch benennen (Notiz-Pfad: "note failed", obwohl die
   // Notiz existiert).
   private async revealFile(file: TFile): Promise<void> {
-    await this.app.workspace.getLeaf(true).openFile(file).catch(() => undefined);
+    await openNote(this.app, file, { where: "tab" });
   }
 
   private async saveImage(mode: "create" | "insert"): Promise<void> {
@@ -1299,10 +1295,9 @@ export default class LocalImageGeneratorPlugin extends Plugin {
       // zwischen Generieren und Create Zeit vergeht. isoStamp
       // liefert lokale Zeit ohne Offset — new Date() parst das als lokale Zeit zurück,
       // der Round-Trip ist verlustfrei.
-      const path = await this.resolveImagePath(imageFilenameFor(img.params));
-      file = await this.app.vault.createBinary(path, dataUrlToBytes(img.dataUrl).buffer as ArrayBuffer);
+      file = await this.writeImage(this.imageFolder(), imageFilenameFor(img.params), dataUrlToBytes(img.dataUrl).buffer as ArrayBuffer);
     } catch (e) {
-      new Notice(t("notice.saveFailed", e instanceof Error ? e.message : String(e)));
+      new Notice(t("notice.saveFailed", errorMessage(e)));
       return;
     }
 
@@ -1326,7 +1321,7 @@ export default class LocalImageGeneratorPlugin extends Plugin {
     try {
       note = await this.createNote(img.params, file.path);
     } catch (e) {
-      new Notice(t("notice.noteFailed", file.path, e instanceof Error ? e.message : String(e)));
+      new Notice(t("notice.noteFailed", file.path, errorMessage(e)));
       return;
     }
     // Öffnen erst NACH dem try: scheitert nur das Öffnen, ist die Notiz trotzdem da —

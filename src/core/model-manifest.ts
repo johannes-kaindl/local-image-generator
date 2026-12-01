@@ -3,6 +3,7 @@
 // Manifest (scripts/build-assets.mjs). Zwei Modelle (SD-Turbo, SDXL-Turbo) sind benannte Teile
 // (`ModelPart`) über `assetsFor()` aufgelöst — kein Umbau für ein drittes Modell. Pure, obsidian-frei.
 import { joinAssetUrl } from "../vendor/kit/asset-store";
+import { missingBytes as kitMissingBytes } from "../vendor/kit/asset-bytes";
 import { GENERATED_ASSETS, ORT_VERSION } from "./engine-manifest.generated";
 import type { SizeOption } from "./generation";
 
@@ -231,16 +232,13 @@ export function allAssets(): AssetFile[] {
   return filesFor(DEFAULT_BUILTIN_MODEL_ID);
 }
 
-export function totalBytes(files: readonly AssetFile[]): number {
-  return files.reduce((s, f) => s + f.bytes, 0);
-}
 
 /** Bytes der Dateien, die noch NICHT im Cache liegen — die Zahl, die ein Download wirklich
- *  kostet. Bewusst neben `totalBytes` und mit derselben Signaturform: seit der VAE-Encoder in
+ *  kostet; die Summe (samt Pruefung jeder Groesse) rechnet code-kit `asset-bytes`, hier steht nur „vorhanden heisst: Schluessel im Cache“. Seit der VAE-Encoder in
  *  0.11 Pflichtteil wurde, ist eine Bestandsinstallation `not-downloaded`, obwohl ihr nur eine
  *  Datei fehlt (68 MB sd / 137 MB sdxl statt 2,6 / 7,1 GB). Gerechnet wird ueber die ANGEFRAGTE
  *  Liste, nicht ueber den Cache-Umfang: der Cache traegt die Dateien beider Modelle. */
 export function missingBytes(files: readonly AssetFile[], cachedKeys: Iterable<AssetKey>): number {
   const cached = new Set(cachedKeys);
-  return totalBytes(files.filter((f) => !cached.has(f.key)));
+  return kitMissingBytes(files, (f) => cached.has(f.key));
 }

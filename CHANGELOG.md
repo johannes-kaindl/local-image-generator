@@ -8,10 +8,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - Kit pins move to obsidian-kit 0.115.0 and code-kit 0.96.0; the tab bar uses the Kit overflow menu (no visible change with two tabs).
 - On a phone, each button of the task switch (Generate, Edit, Upscale) is at least 44 × 44 px (Kit segmented control).
+- A result note whose name is taken now gets ` 2`, ` 3` … (like other notes the plugins create) instead of `-2`; its name follows the File Name Sanitizer policy when that plugin is installed. Images keep `-2`.
+- The elapsed time in the status line reads `00:05`, from one hour on `1:02:03` (was `0:05` and `61:01`).
+- Opening the panel, the plugin settings, a saved note and creating folders go through the shared Kit building blocks; the workflow folder is watched for its own files only (a change in a subfolder no longer reloads the list), and a pending reload is cancelled when the plugin unloads.
 
 ### Fixed
 
 - A prompt, negative prompt or model name that is a time such as `14:55` is quoted in the image note's properties (obsidian-kit 0.108.0).
+- Two saves of an image or note with the same name at the same moment (for example the panel and another plugin through the API) no longer overwrite each other: the path is reserved between the check and the write (obsidian-kit 0.114.0).
 
 
 ## [0.23.2] — 2026-11-22

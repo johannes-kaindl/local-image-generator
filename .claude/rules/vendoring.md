@@ -5,7 +5,6 @@ paths:
   - "src/vendor/**"
   - "package.json"
   - "styles.css"
-  - "src/obsidian/help-row.ts"
   - "tests/help-row.test.ts"
 ---
 
@@ -34,4 +33,4 @@ Gotchas zum Vendoring aus obsidian-kit und code-kit (`tools/kit-sync.json`, `src
   `node ../tools/kit-sync/kit-sync.mjs --check` Exit 0 liefern (Reproduzierbarkeit).
   ⚠️ `HUB_CSS` aus `src/vendor/kit-obsidian/hub.ts` ist zusaetzlich in `styles.css` uebernommen —
   das Kit injiziert kein CSS. Wer das Modul neu vendoriert, gleicht den Block mit ab.
-- **Hilfe-Zeile:** `src/vendor/kit-obsidian/help-setting.ts` kommt wie jedes andere Modul aus der Quell-Ref von obsidian-kit (`0.69.1`, code-kit `0.36.0`), `tools/kit-sync.json` führt dafür keinen Einzelpin mehr (bis zur Pin-Hebung `f5dda87` am 2026-10-25 stand dort `{ "name": "help-setting", "ref": "0.43.0" }`, davor `KIT_HELP_REF` in `tools/sync-kit.sh`). Die Zeile ist das erste Element von `getSettingDefinitions()` (`src/obsidian/help-row.ts`), Test `tests/help-row.test.ts`, Smoke-Punkt 41.
+- **Hilfe-Zeile:** `src/vendor/kit-obsidian/help-setting.ts` kommt wie jedes andere Modul aus der Quell-Ref von obsidian-kit (`0.69.1`, code-kit `0.36.0`), `tools/kit-sync.json` führt dafür keinen Einzelpin mehr (bis zur Pin-Hebung `f5dda87` am 2026-10-25 stand dort `{ "name": "help-setting", "ref": "0.43.0" }`, davor `KIT_HELP_REF` in `tools/sync-kit.sh`). Die Zeile ist das erste Element von `getSettingDefinitions()` (`src/obsidian/settings-tab.ts`, seit Welle 39 direkt `helpSettingDefinitionFor({ repo, lang })` mit den Kit-Texten im Wortlaut; die eigene Hülle `help-row.ts` und die vier `settings.help.*`-Schlüssel sind gestrichen), Test `tests/help-row.test.ts`, Smoke-Punkt 41.
