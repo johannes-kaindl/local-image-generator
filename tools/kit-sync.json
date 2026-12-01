@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.108.0"
+      "ref": "0.115.0"
     },
     "code-kit": {
-      "ref": "0.88.0"
+      "ref": "0.96.0"
     }
   },
   "targets": [
@@ -23,6 +23,7 @@
         "filename-template",
         "format-bytes",
         "i18n",
+        "is-record",
         "local-stamp",
         "loopback",
         "model-choice",
@@ -97,6 +98,7 @@
         "image-crop",
         "model-picker",
         "plugin-api",
+        "plugin-settings",
         "secrets",
         "segmented-control",
         "setting-body-host",
