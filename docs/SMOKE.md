@@ -551,6 +551,10 @@ aufräumen wollte.
 
 <!-- Neueste zuerst. CORE-TEST-02 verlangt den festgehaltenen Lauf als Nachweis. -->
 
+### 2026-12-01 · Welle 39 (Kit 0.115.0/0.96.0, Notiz und Bild über Kit-Bausteine) · Staging-Vault · beide Mocks · **41 grün · 0 rot · 16 übersprungen · 1 nichts gemessen** (58 Punkte)
+
+Aufbau wie am 2026-11-22, Zweitinstanz auf Port 9759, ComfyUI-Mock auf 9760 (`SMOKE_ARGS="--comfy http://127.0.0.1:9760"`). Gleiche Bilanz wie vor dem Umbau. Die geänderten Wege sind gemessen: Bild und Notiz über `writeImage`/`createNote` (38, 39, 54, 55), der Workflow-Ordner-Wächter über `watchFolder` (56, Ordner mit „/“ vorn und hinten), die Hilfe-Zeile mit Kit-Texten (41), Panel über `openSidebarView` (jeder Punkt öffnet es). Nicht gemessen: die Nummerierung ` 2` einer belegten Notiz und zwei gleichzeitige Speichervorgänge (kein Prüfpunkt), 51 wie zuvor (braucht Draw Things).
+
 ### 2026-11-22 · 0.23.2 (Review-Nachlese) · Staging-Vault · beide Mocks · **41 grün · 0 rot · 16 übersprungen · 1 nichts gemessen** (58 Punkte)
 
 Aufbau wie im Eintrag darunter. Punkt 56 setzt den Ordner jetzt absichtlich als `/<ordner>/` (Laden und Watcher müssen gleich normalisieren). Gegenprobe: der Watcher mit dem alten Vergleich (`trim().replace(/\/+$/, "")`) → **rot genau an 56** („sdxl-base.api.json stand nach 2 s noch im Dropdown“), 40 grün · 1 rot; Quelle danach zurückgesetzt. Nichts gemessen wie zuvor: 51 (braucht einen echten Draw Things).
@@ -655,7 +659,7 @@ für den neuen Punkt 39.
 `.mock-a1111-counts.json` lag aber vom Vormittag noch da — genau der Zustand, in dem Punkt 19
 seinen eigenen Guard für erfüllt hielt und rot wurde. Der ComfyUI-Mock lief. Gemessen wurde
 gegen eine **zweite Obsidian-Instanz** mit eigenem `--user-data-dir` und Port 9347, weil an der
-regulären zwei fremde Vaults offen standen (`10_Pallas`, `AUSDRUCKEN_UND_LOESCHEN`) und die
+regulären zwei fremde Vaults offen standen (der Arbeits-Vault und ein weiterer) und die
 Treiber `clickReal` benutzen, das Fenster nach vorn reißt.
 
 **Ergebnis, drei Läufe:**
@@ -864,7 +868,7 @@ Fensterliste blieb unverändert) — der Weg, der funktioniert, ist `open
 den IPC-Weg; das deckt sich mit dem Dach-Nachtrag vom 2026-09-01 und ist dort nachzuziehen.
 
 Nebenbefund aus demselben Lauf: an der Instanz hingen vier fremde Vaults
-(`10_Pallas`, `3d-codeblocks`, `json_viewer`, `koda-agent`) — der Lauf lief per Mitnutzung,
+(der Arbeits-Vault und drei Staging-Vaults anderer Plugins) — der Lauf lief per Mitnutzung,
 ohne Quit, und der CDP-Lock ging danach an die wartende koda-agent-Session zurück.
 
 ### 2026-08-30 (abends) · 0.10.0-dev (`recheck()`) · Staging-Vault · A1111-Mock (7861) + Asset-Mock (7862) · **29/29 grün**
@@ -887,7 +891,7 @@ Der builtin-Zweig von `recheck()` (No-op, kein Netzaufruf) wird hier bewusst **n
 das prüft `tests/plugin-api.test.ts` am injizierten Fake durch **Zählen** der Netzaufrufe — eine
 Aussage, die am Wirt gar nicht formulierbar wäre.
 
-### 2026-08-30 · 0.9.0 · Obsidian 1.13.7 (**Staging-Vault**, nicht `10_Pallas`) · A1111-Mock (Port 7861) + lokaler Asset-Mock (Port 7862) · **28/28 grün**
+### 2026-08-30 · 0.9.0 · Obsidian 1.13.7 (**Staging-Vault**, nicht der Arbeits-Vault) · A1111-Mock (Port 7861) + lokaler Asset-Mock (Port 7862) · **28/28 grün**
 
 **Der Lauf war seit dem 28.08. rot — und der gemeldete Grund war der falsche.** Die
 GUI-Smoke-Runde jenes Tages führte das Repo als „Plugin im Vault deaktiviert" (Treiber-Abbruch
@@ -936,7 +940,7 @@ ersten Datei. Geheilt durch ein `location.reload()` im Fenster des Staging-Vault
 dann nicht kaputt, aber der nächste Lauf misst ihn.
 
 
-### 2026-08-24 · 0.9-dev (zweite Modellstufe) · Obsidian 1.13.7 (Vault `10_Pallas`) · A1111-Mock (Port 7860) + lokaler Asset-Mock (Port 7862) · **24/24 grün**
+### 2026-08-24 · 0.9-dev (zweite Modellstufe) · Obsidian 1.13.7 (Arbeits-Vault) · A1111-Mock (Port 7860) + lokaler Asset-Mock (Port 7862) · **24/24 grün**
 
 **Baseline zuerst gefahren, unveränderter Treiber (Ruling des Controllers):** vor jeder
 Code-Änderung an `scripts/gui-smoke.ts`, gegen den zu diesem Zeitpunkt deployten Repo-Stand
