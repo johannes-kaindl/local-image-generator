@@ -128,6 +128,8 @@ npm run smoke:gui -- --port <port> --vault <name> --comfy http://127.0.0.1:8199 
 | 55 | ComfyUI-Hochskalieren: `<quelle>-upscale.png`, Notiz ohne Seed/Prompt/Steps/Modell/CFG, Breite = 4× Vorlage | dieselbe Vorlage, Ergebnis 160×96; zusätzlich darf der Verlauf nicht wachsen (Hochskalieren hat kein Rezept). Gegenprobe wie 54 → rot |
 | 56 | Eine gelöschte Workflow-Datei verschwindet aus dem Dropdown, ohne Neustart | der Ordner steht dazu absichtlich als `/<ordner>/` in den Einstellungen: Laden und Vault-Watcher (entprellt 300 ms) müssen ihn gleich normalisieren; Frist 2 s |
 | 57 | Erzeugen nach Bearbeiten mit gesetzter Vorlage lädt nichts hoch | die Vorlage bleibt im Zustand, Erzeugen darf sie nicht senden: Upload-Zähler des Mocks unverändert, Mock sieht `txt2img` |
+| 58 | Kontextmenü an Bilddatei, Reiter und eingebettetem Bild (Editor) bietet Bearbeiten und Hochskalieren | Menü als DOM (`rechtsklickMenue`), eine Notiz bekommt keine Einträge; der Klick setzt Aufgabe und Vorlage, Upload-Zähler unverändert. In der Leseansicht zeigt Obsidian 1.15.1 am Bild kein Kontextmenü |
+| 59 | Einstellungsseite zeigt das Feld *Workflow-Ordner* mit dem gespeicherten Wert | gemessen am gerenderten Tab (Breite, Wert, Zeilenname); bis 0.24.0 war das Feld nie zu sehen, weil der Renderer die Zeile nach dem Anhängen leerte |
 
 Punkt 12 läuft trotz seiner Nummer im `--quick`-Teil, direkt nach 4: er braucht keine Generierung. Die Nummer ist ein **Name**, keine Reihenfolge — eine Umnummerierung von 5–11 würde die Befund-Rückverweise weiter unten („Punkt 4 war ein Falsch-Rot", „Punkt 3 und 8") stillschweigend auf andere Prüfungen zeigen lassen.
 
@@ -259,6 +261,10 @@ Der Reroll-Lauf (Punkt 11) wird bewusst ausgewartet, bevor die Historie zurückg
 ## Durchläufe
 
 <!-- Neueste zuerst. CORE-TEST-02 verlangt den festgehaltenen Lauf als Nachweis. -->
+
+### 2026-12-02 · Welle 40 (Floor 1.15.1, Kit 0.116.0/0.97.0, Kontextmenü, Workflow-Ordner-Feld) · Staging-Vault · beide Mocks · **43 grün · 0 rot · 16 übersprungen · 1 nichts gemessen** (60 Punkte)
+
+Zweitinstanz auf Port 9827, Mocks auf 9828 (A1111) und 9829 (ComfyUI), `OHNE_SETUP=1` nach `npm run deploy` in den Staging-Vault. Neu: 58 und 59. Nichts gemessen: 51 (braucht einen echten Draw-Things-Server). Außerhalb des Treibers am Bild geprüft (hell, dunkel, Desktop, Mobil per `emulateMobile`): Modellzeile in den Zuständen nicht geladen, Prüfung, nicht verfügbar, Laden, bereit, Fehler, mit gestelltem Engine-Zustand. Der Mangel hinter 59 fiel an diesen Bildern auf; der Unit-Test dazu (`tests/settings-workflow-row.test.ts`) war vor der Korrektur rot.
 
 ### 2026-12-01 · Welle 39 (Kit 0.115.0/0.96.0, Notiz und Bild über Kit-Bausteine) · Staging-Vault · beide Mocks · **41 grün · 0 rot · 16 übersprungen · 1 nichts gemessen** (58 Punkte)
 

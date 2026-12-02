@@ -965,6 +965,7 @@ export default class LocalImageGeneratorPlugin extends Plugin {
       if (this.comfyWorkflow(role) === null) continue;
       menu.addItem((item) =>
         item
+          .setSection("action") // bei der Einbettung sonst hinter „Delete image“ (gemessen 2026-12-02, Obsidian 1.15.1)
           .setTitle(t(role === "edit" ? "menu.edit" : "menu.upscale"))
           .setIcon(role === "edit" ? "image-plus" : "maximize-2")
           .onClick(() => void this.openForImage(role, file)),

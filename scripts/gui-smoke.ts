@@ -78,7 +78,7 @@ import { join } from "node:path";
 // importiert, nicht vendored: sie ist plugin-neutral und lief zuvor byte-identisch in
 // sechs Repos. Fehlt das Dach (fremder Checkout), bricht esbuild beim Auflösen ab — das
 // ist die gewollte Meldung. Was ihr fehlt, wird DORT ergänzt, nicht hier nachgebaut.
-import { Cdp, attachTo, beimAbbruch, bereiteInstanzVor, entferneFakeManager, istAbgebrochen, installFakeManager, klicke, requireVisible, schliesseEinstellungen } from "../../tools/obsidian-cdp/cdp.js";
+import { Cdp, attachTo, beimAbbruch, bereiteInstanzVor, entferneFakeManager, istAbgebrochen, installFakeManager, klicke, rechtsklickMenue, requireVisible, schliesseEinstellungen, schliesseMenue } from "../../tools/obsidian-cdp/cdp.js";
 import { createBilanz, parseArgs, runDriver, type KlickModusArgs } from "../../tools/obsidian-cdp/bilanz.js";
 import { warteBis } from "../../tools/obsidian-cdp/warten.js";
 // Der Build-Guard liegt ebenfalls zentral: `requireEigenerBuild` bricht ab, wenn der Build im
@@ -178,6 +178,8 @@ const PUNKTE = [
   "55. ComfyUI-Hochskalieren: <quelle>-upscale.png, Notiz ohne Seed/Prompt, Breite = 4× Vorlage",
   "56. ComfyUI: eine gelöschte Workflow-Datei verschwindet aus dem Dropdown, ohne Neustart (Ordner mit „/“ vorn und hinten)",
   "57. ComfyUI: Erzeugen nach Bearbeiten mit gesetzter Vorlage lädt nichts hoch",
+  "58. ComfyUI: Kontextmenü an Bilddatei und eingebettetem Bild bietet Bearbeiten/Hochskalieren, der Klick setzt Aufgabe und Vorlage",
+  "59. ComfyUI: die Einstellungsseite zeigt das Feld Workflow-Ordner mit dem gespeicherten Wert",
 ] as const;
 
 /** Klick-Modus des Laufs (`--halten <ms>`, `--klick-gegenprobe`); Default 0 ms ohne Gegenprobe (Welle 21). */
@@ -3108,6 +3110,8 @@ const COMFY_TASK_NAMEN = [
   "55. ComfyUI-Hochskalieren: <quelle>-upscale.png, Notiz ohne Seed/Prompt, Breite = 4× Vorlage",
   "56. ComfyUI: eine gelöschte Workflow-Datei verschwindet aus dem Dropdown, ohne Neustart (Ordner mit „/“ vorn und hinten)",
   "57. ComfyUI: Erzeugen nach Bearbeiten mit gesetzter Vorlage lädt nichts hoch",
+  "58. ComfyUI: Kontextmenü an Bilddatei und eingebettetem Bild bietet Bearbeiten/Hochskalieren, der Klick setzt Aufgabe und Vorlage",
+  "59. ComfyUI: die Einstellungsseite zeigt das Feld Workflow-Ordner mit dem gespeicherten Wert",
 ] as const;
 
 /** Workflow-Ordner setzen, eine Datei fuer Erzeugen waehlen und die Bibliothek neu lesen. */
@@ -3211,13 +3215,107 @@ async function speichereUndLiesNotiz(cdp: Cdp): Promise<{ note: string | null; i
 }
 
 /**
- * Punkte 52–57: Workflow-Ordner mit den fuenf Referenz-Workflows aus `comfy/workflows`, eine Vorlage im Vault, Laeufe
+ * Punkt 58: Rechtsklick auf die Vorlage in der Dateiliste, auf ihren Reiter und auf ihre Einbettung im Editor (Live Preview), Menü als DOM
+ * (`rechtsklickMenue` stellt `nativeMenus` ab). Gegenprobe eingebaut: eine Notiz bekommt keine Eintraege. Der Klick auf
+ * „Hochskalieren“ muss Aufgabe und Vorlage setzen und darf nichts rechnen (Upload-Zaehler unveraendert). In der Leseansicht
+ * zeigt Obsidian 1.15.1 kein Kontextmenue am Bild (gemessen 2026-12-02), dort wird nichts erwartet.
+ */
+async function runKontextmenueCheck(cdp: Cdp, name: string, vorlage: string): Promise<void> {
+  const notiz = `${SMOKE_FOLDER}/kontextmenue.md`;
+  const bearbeiten = t("menu.edit");
+  const hochskalieren = t("menu.upscale");
+  const nativVorher = await cdp.evaluate<unknown>(`return app.vault.getConfig("nativeMenus");`);
+  try {
+    await cdp.evaluate(`
+      if (!app.vault.getAbstractFileByPath(${JSON.stringify(notiz)})) await app.vault.create(${JSON.stringify(notiz)}, ${JSON.stringify(`![[${vorlage}|240]]\n`)});
+      const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
+      p.state.initImage = null; p.state.initCrop = null; p.state.comfyTask = "txt2img"; p.refreshViews();
+      app.workspace.leftSplit.expand();
+      const explorer = app.workspace.getLeavesOfType("file-explorer")[0];
+      app.workspace.revealLeaf(explorer);
+      explorer.view.revealInFolder(app.vault.getAbstractFileByPath(${JSON.stringify(vorlage)}));
+      return true;
+    `);
+    await new Promise((r) => setTimeout(r, 600));
+    const titel = async (selector: string): Promise<string[]> => {
+      const liste = (await rechtsklickMenue(cdp, selector)).map((e) => e.titel);
+      await schliesseMenue(cdp);
+      return liste;
+    };
+    const dateiListe = await titel(`.nav-file-title[data-path="${vorlage}"]`);
+    await cdp.evaluate(`
+      const leaf = app.workspace.getLeaf(false);
+      await leaf.openFile(app.vault.getAbstractFileByPath(${JSON.stringify(notiz)}), { state: { mode: "source", source: false } });
+      app.workspace.setActiveLeaf(leaf, { focus: true });
+      return true;
+    `);
+    await new Promise((r) => setTimeout(r, 1200));
+    const einbettung = await titel(".workspace-leaf.mod-active .markdown-source-view .internal-embed img");
+    const notizMenue = await titel(`.nav-file-title[data-path="${notiz}"]`);
+    await cdp.evaluate(`
+      const leaf = app.workspace.getLeaf(false);
+      await leaf.openFile(app.vault.getAbstractFileByPath(${JSON.stringify(vorlage)}));
+      app.workspace.setActiveLeaf(leaf, { focus: true });
+      return true;
+    `);
+    await new Promise((r) => setTimeout(r, 600));
+    const reiter = await titel(".workspace-split.mod-root .workspace-tab-header.is-active");
+    const uploads = mockComfyState()?.counts.upload ?? 0;
+    await rechtsklickMenue(cdp, `.nav-file-title[data-path="${vorlage}"]`);
+    await cdp.evaluate(`[...document.querySelectorAll(".menu .menu-item")].find((i) => i.querySelector(".menu-item-title")?.textContent === ${JSON.stringify(hochskalieren)})?.click(); return true;`);
+    const danach = await warteBis(
+      () => cdp.evaluate<{ task: string; init: string | null; aktiv: string | null }>(`
+        const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
+        return { task: p.state.comfyTask, init: p.state.initImage?.path ?? null, aktiv: document.querySelector(".lig-comfy-task-ctrl button.is-active")?.getAttribute("data-value") ?? null };
+      `),
+      (v) => v.task === "upscale" && v.init === vorlage && v.aktiv === "upscale",
+      3_000,
+      "warte auf Aufgabe und Vorlage nach dem Menü-Klick",
+      { intervalMs: 200 },
+    );
+    const beide = (l: string[]) => l.includes(bearbeiten) && l.includes(hochskalieren);
+    const ohne = !notizMenue.includes(bearbeiten) && !notizMenue.includes(hochskalieren) && notizMenue.length > 0;
+    const keinLauf = (mockComfyState()?.counts.upload ?? 0) === uploads;
+    record(name, beide(dateiListe) && beide(einbettung) && beide(reiter) && ohne && danach !== null && keinLauf,
+      `Dateiliste ${beide(dateiListe) ? "beide" : JSON.stringify(dateiListe)} · Einbettung ${beide(einbettung) ? "beide" : JSON.stringify(einbettung)} · Reiter ${beide(reiter) ? "beide" : JSON.stringify(reiter)} · Notiz ohne ${String(ohne)} · Klick → ${JSON.stringify(danach)} · kein Lauf ${String(keinLauf)}`);
+  } finally {
+    await schliesseMenue(cdp).catch(() => undefined);
+    await cdp.evaluate(`app.vault.setConfig("nativeMenus", ${JSON.stringify(nativVorher ?? null)}); const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]; p.state.initImage = null; p.state.initCrop = null; p.state.comfyTask = "txt2img"; p.refreshViews(); return true;`).catch(() => undefined);
+  }
+}
+
+/**
+ * Punkt 59: Das Feld steht im gerenderten Einstellungs-Tab, nicht nur in den Definitionen. Bis 0.24.0 leerte der Renderer die
+ * Zeile, nachdem er das Feld angehängt hatte; alle Punkte davor setzen den Ordner über die Plugin-Einstellung und sahen das nie.
+ */
+async function runWorkflowFeldCheck(cdp: Cdp, name: string): Promise<void> {
+  const r = await cdp.evaluate<{ breite: number; wert: string | null; zeile: string | null; soll: string }>(`
+    app.setting.open();
+    app.setting.openTabById(${JSON.stringify(PLUGIN_ID)});
+    await new Promise((r) => setTimeout(r, 400));
+    app.setting.activeTab.update();
+    await new Promise((r) => setTimeout(r, 400));
+    const input = [...app.setting.activeTab.containerEl.querySelectorAll("input")].find((i) => i.placeholder === ${JSON.stringify(t("settings.workflow.placeholder"))});
+    return {
+      breite: input ? input.getBoundingClientRect().width : 0,
+      wert: input ? input.value : null,
+      zeile: input?.closest(".setting-item")?.querySelector(".setting-item-name")?.textContent ?? null,
+      soll: app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].settings.comfyWorkflowFolder,
+    };
+  `);
+  await schliesseEinstellungen(cdp);
+  const ok = r.breite > 0 && r.wert === r.soll && r.zeile === t("settings.workflow.name");
+  record(name, ok, `Feldbreite ${Math.round(r.breite)} px · Wert „${String(r.wert)}“ (Soll „${r.soll}“) · Zeile „${String(r.zeile)}“`);
+}
+
+/**
+ * Punkte 52–59: Workflow-Ordner mit den fuenf Referenz-Workflows aus `comfy/workflows`, eine Vorlage im Vault, Laeufe
  * gegen den Mock. Gemessen wird am DOM (Schalter, Dropdown, Sichtbarkeit), an der Leitung (Mock: Graph, Upload) und am
  * Produkt (Datei, Notiz) — die Groesse in der Notiz gegen die Groesse, die der Mock ABSICHTLICH anders liefert als das
  * Rezept (Bearbeiten 96×64, Hochskalieren das Vierfache der Vorlage).
  */
 async function runComfyTaskChecks(cdp: Cdp, generateTimeoutMs: number): Promise<void> {
-  const [N52, N53, N54, N55, N56, N57] = COMFY_TASK_NAMEN;
+  const [N52, N53, N54, N55, N56, N57, N58, N59] = COMFY_TASK_NAMEN;
   const ordner = `${SMOKE_FOLDER}/comfy-flows`;
   const dateien = ["flux3-klein.api.json", "sdxl-base.api.json", "sdxl-pixel-art.api.json", "flux3-klein-edit.api.json", "upscale-4x-ultrasharp.api.json"];
   const inhalte = Object.fromEntries(dateien.map((d) => [d, readFileSync(join(process.cwd(), "comfy", "workflows", d), "utf8")]));
@@ -3361,6 +3459,9 @@ async function runComfyTaskChecks(cdp: Cdp, generateTimeoutMs: number): Promise<
   const m57 = mockComfyState() as (ReturnType<typeof mockComfyState> & { task?: string }) | null;
   const ok57 = hatVorlage && lauf57 !== null && lauf57.task === undefined && (m57?.counts.upload ?? 0) === uploads57 && m57?.task === "txt2img";
   record(N57, ok57, `Vorlage gesetzt: ${String(hatVorlage)} · Lauf ${JSON.stringify(lauf57)} · Uploads ${uploads57} → ${String(m57?.counts.upload)} · Mock-Aufgabe „${String(m57?.task)}“`);
+
+  await runKontextmenueCheck(cdp, N58, vorlage);
+  await runWorkflowFeldCheck(cdp, N59);
 
   await cdp.evaluate(`const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]; p.state.initImage = null; p.state.initCrop = null; p.state.comfyTask = "txt2img"; p.refreshViews(); return true;`);
 }

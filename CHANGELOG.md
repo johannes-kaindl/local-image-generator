@@ -4,9 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- **ComfyUI settings: the *Workflow folder* field was missing from the settings page** (since 0.23.0). Only the list of detected files was drawn, so a new setup had no way to choose the folder. A folder already stored in your settings keeps working.
+
 ### Added
 
-- **ComfyUI mode: edit or upscale an image from the context menu.** Right-click an image file (file list, tab, or an embedded image) and pick *Edit image with ComfyUI* or *Upscale image with ComfyUI*; the panel opens on that task with the file as template and nothing runs until you click. An entry appears only when your workflow folder holds a workflow for that task.
+- **ComfyUI mode: edit or upscale an image from the context menu.** Right-click an image file in the file list or on its tab, or an image embedded in a note in the editor, and pick *Edit image with ComfyUI* or *Upscale image with ComfyUI*; the panel opens on that task with the file as template and nothing runs until you click. An entry appears only when your workflow folder holds a workflow for that task.
 
 ### Changed
 

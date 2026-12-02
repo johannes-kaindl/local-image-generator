@@ -402,22 +402,27 @@ export class LigSettingTab extends PluginSettingTab {
    *  nicht benutzbar ist. Nach jedem Speichern liest `loadComfyLibrary()` den Ordner neu, danach zeichnet sich der Tab
    *  neu, damit die Liste den frischen Stand zeigt. */
   private renderWorkflow(setting: Setting): void {
-    setting.addText((tf) => {
-      tf.setPlaceholder(t("settings.workflow.placeholder"));
-      tf.setValue(this.plugin.settings.comfyWorkflowFolder);
-      new FolderSuggest(this.app, tf.inputEl);
-      // Beim Tippen nur speichern und neu lesen; neu gezeichnet wird erst beim Verlassen des Feldes. Ein Neuzeichnen je
-      // Tastendruck baute das Eingabefeld neu, und der Fokus waere nach dem ersten Zeichen weg.
-      const gezeichnet = this.plugin.settings.comfyWorkflowFolder;
-      tf.onChange(async (v) => {
-        await this.setControlValue("comfyWorkflowFolder", v.trim());
-        await this.plugin.loadComfyLibrary();
-      });
-      tf.inputEl.addEventListener("blur", () => {
-        if (this.plugin.settings.comfyWorkflowFolder !== gezeichnet) this.update();
-      });
-    });
+    // Block-Container zuerst: `settingBodyHost` leert die Zeile samt Name, Beschreibung und Steuerelementen. Das Feld
+    // bekommt deshalb eine eigene Zeile darin (bis 0.24.0 stand es davor und war nie zu sehen).
     const host = settingBodyHost(setting);
+    new Setting(host)
+      .setName(t("settings.workflow.name"))
+      .setDesc(t("settings.workflow.desc"))
+      .addText((tf) => {
+        tf.setPlaceholder(t("settings.workflow.placeholder"));
+        tf.setValue(this.plugin.settings.comfyWorkflowFolder);
+        new FolderSuggest(this.app, tf.inputEl);
+        // Beim Tippen nur speichern und neu lesen; neu gezeichnet wird erst beim Verlassen des Feldes. Ein Neuzeichnen je
+        // Tastendruck baute das Eingabefeld neu, und der Fokus waere nach dem ersten Zeichen weg.
+        const gezeichnet = this.plugin.settings.comfyWorkflowFolder;
+        tf.onChange(async (v) => {
+          await this.setControlValue("comfyWorkflowFolder", v.trim());
+          await this.plugin.loadComfyLibrary();
+        });
+        tf.inputEl.addEventListener("blur", () => {
+          if (this.plugin.settings.comfyWorkflowFolder !== gezeichnet) this.update();
+        });
+      });
     const lib = this.plugin.comfyLibrary();
     if (lib.kind === "missing") {
       host.createEl("p", { text: t("status.workflowFolderMissing", lib.folder), cls: "setting-item-description mod-warning" });
@@ -515,7 +520,7 @@ function engineRowState(st: EngineState, busy: boolean): ModelRowState {
     case "not-downloaded": return { phase: "missing" };
     case "downloading": return {
       phase: "loading", done: st.received, total: st.total,
-      detail: t("status.downloading", st.file, formatBytes(st.received), formatBytes(st.total), String(st.fileIndex), String(st.fileCount)),
+      detail: t("settings.model.progress", st.file, formatBytes(st.received), formatBytes(st.total), String(st.fileIndex), String(st.fileCount)),
     };
     case "verifying": return { phase: "loading", detail: t("status.verifying", st.file) };
     // Während einer Generierung ist „Entfernen“ gesperrt: die GPU-Sessions sind in Gebrauch.

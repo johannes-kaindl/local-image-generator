@@ -177,6 +177,8 @@ export const EN: Record<string, string> = {
   "settings.model.removeConfirm": "Remove the downloaded model ({0}) from this device? You can download it again any time.",
   "settings.model.removed": "Model removed.",
   "settings.model.checking": "Checking",
+  // Unter dem Statuswort der Modellzeile, darum ohne eigenes Verb.
+  "settings.model.progress": "{0} · {1} / {2} (file {3} of {4})",
   "settings.builtinModel.name": "Model",
   "settings.builtinModel.desc": "Which built-in model this engine uses. Switching downloads nothing by itself — the download/remove row below follows the choice.",
   "settings.showModelPicker.name": "Show model picker in the panel",
@@ -423,6 +425,7 @@ export const DE: Record<string, string> = {
   "settings.model.removeConfirm": "Das heruntergeladene Modell ({0}) von diesem Gerät entfernen? Du kannst es jederzeit erneut laden.",
   "settings.model.removed": "Modell entfernt.",
   "settings.model.checking": "Wird geprüft",
+  "settings.model.progress": "{0} · {1} / {2} (Datei {3} von {4})",
   "settings.builtinModel.name": "Modell",
   "settings.builtinModel.desc": "Welches eingebaute Modell diese Engine nutzt. Der Wechsel selbst lädt nichts — die Download-/Entfernen-Zeile darunter folgt der Wahl.",
   "settings.showModelPicker.name": "Modellwahl im Panel anzeigen",
