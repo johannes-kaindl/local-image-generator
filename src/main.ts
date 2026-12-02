@@ -1,10 +1,10 @@
 // Wiring: EIN registerView, Command + Ribbon, Host-Implementierung für die
 // View. Thin Client — keine In-Process-Engine mehr: generate() spricht über HTTP mit
 // einem lokal laufenden A1111-kompatiblen Server (/sdapi/v1/txt2img).
-// i18n (Vault-Cockpit `_SDD/2026-07-17-i18n-design.md` §2): registerI18n() + setLang()
+// i18n (Vault-Cockpit `_SDD/2026-07-17-i18n-design.md` §2): registerI18n() + initPluginLanguage()
 // laufen ZUERST im onload, vor addSettingTab/registerView/addRibbonIcon/addCommand — sonst
 // rendern die ersten t()-Aufrufe rohe Keys.
-import { arrayBufferToBase64, getLanguage, MarkdownView, normalizePath, Notice, Plugin, TFile, TFolder } from "obsidian";
+import { arrayBufferToBase64, MarkdownView, normalizePath, Notice, Plugin, TFile, TFolder, type Menu } from "obsidian";
 import { imageFilenameFor, noteFilenameFor } from "./core/filename";
 import { deleteEntry, pushHistory } from "./core/history";
 import { registerI18n } from "./i18n/strings";
@@ -57,11 +57,12 @@ import { CropModal } from "./vendor/kit-obsidian/crop-modal";
 import type { Crop } from "./vendor/kit/crop";
 import { base64ToBytes, dataUrlToBytes } from "./vendor/kit/data-url";
 import { LigSettingTab } from "./obsidian/settings-tab";
-import { ImagePickerModal } from "./obsidian/image-picker";
+import { pickNote } from "./vendor/kit-obsidian/pick-note";
+import { initPluginLanguage } from "./vendor/kit-obsidian/plugin-language";
 import { GeneratorView, VIEW_TYPE, type PanelRecipe, type ViewHost } from "./obsidian/view";
 import { mergeSettings } from "./vendor/kit/settings";
 import { validateSettings } from "./vendor/kit/settings_schema";
-import { pickLang, setLang, t } from "./vendor/kit/i18n";
+import { t } from "./vendor/kit/i18n";
 import { errorMessage } from "./vendor/kit/error-message";
 import { sumBytes } from "./vendor/kit/asset-bytes";
 import { withTimeout } from "./vendor/kit/timeout";
@@ -94,6 +95,10 @@ function genParamsOfApi(p: ApiParams | ApiUpscaleParams): GenParams {
 
 /** Ein ComfyUI-Lauf, der kein Erzeugen ist: welche Aufgabe mit welchem Workflow. */
 type ComfyJob = { task: "edit" | "upscale"; workflow: ActiveWorkflow };
+
+/** Was als Vorlage taugt (Dateiauswahl und Kontextmenue). Bewusst knapp: die Datei wird unveraendert weitergereicht — kein
+ *  Skalieren, kein Zuschneiden. */
+const IMAGE_SOURCE_EXTENSIONS = ["png", "jpg", "jpeg", "webp"];
 
 /** Die ganze Vorlage als Ausschnitt — damit `cropImageToBase64` sie ohne gewaehlten Ausschnitt nur nach PNG umkodiert. */
 const FULL_CROP: Crop = { x: 0, y: 0, w: 1, h: 1 };
@@ -153,7 +158,7 @@ export default class LocalImageGeneratorPlugin extends Plugin {
 
   async onload(): Promise<void> {
     registerI18n();
-    setLang(pickLang(getLanguage()));
+    initPluginLanguage();
 
     // Obsidian traegt diese Instanz schon in app.plugins.plugins ein, bevor onload() zu Ende
     // ist — ein parallel ladendes Fremdplugin kann `.api` also in genau diesem Fenster lesen.
@@ -249,7 +254,9 @@ export default class LocalImageGeneratorPlugin extends Plugin {
       },
       generate: (r) => void this.generate(r),
       pickInitImage: () => {
-        new ImagePickerModal(this.app, (f) => void this.setInitImage(f)).open();
+        void pickNote(this.app, { extensions: IMAGE_SOURCE_EXTENSIONS, strings: { placeholder: t("picker.title") } }).then((f) => {
+          if (f !== null) void this.setInitImage(f);
+        });
       },
       clearInitImage: () => {
         this.state.initImage = null;
@@ -346,6 +353,10 @@ export default class LocalImageGeneratorPlugin extends Plugin {
     this.registerView(VIEW_TYPE, (leaf) => new GeneratorView(leaf, host));
     this.addRibbonIcon("image-plus", t("view.title"), () => void this.activateView());
     this.addCommand({ id: "open", name: t("cmd.open"), callback: () => void this.activateView() });
+    // Rechtsklick auf eine Bilddatei (Dateiliste, Reiter, Bild-Einbettung): ComfyUI-Aufgaben mit dieser Datei als Vorlage.
+    this.registerEvent(this.app.workspace.on("file-menu", (menu, file) => {
+      if (file instanceof TFile) this.addImageMenuItems(menu, file);
+    }));
 
     // Cache-Migration VOR dem ersten isComplete()-Blick:
     // Die Cache-Schluessel sind seit 2026-08-24 modell-spezifisch qualifiziert — eine Bestands-
@@ -944,6 +955,32 @@ export default class LocalImageGeneratorPlugin extends Plugin {
       const view = leaf.view;
       if (view instanceof GeneratorView) view.refresh();
     }
+  }
+
+  /** Menue-Eintraege nur, wo sie etwas tun (Keine-Attrappen-Linie): comfy-Modus, Bilddatei, und ein gueltiger Workflow der
+   *  Rolle im Ordner. */
+  private addImageMenuItems(menu: Menu, file: TFile): void {
+    if (this.settings.engine !== "comfy" || !IMAGE_SOURCE_EXTENSIONS.includes(file.extension.toLowerCase())) return;
+    for (const role of ["edit", "upscale"] as const) {
+      if (this.comfyWorkflow(role) === null) continue;
+      menu.addItem((item) =>
+        item
+          .setTitle(t(role === "edit" ? "menu.edit" : "menu.upscale"))
+          .setIcon(role === "edit" ? "image-plus" : "maximize-2")
+          .onClick(() => void this.openForImage(role, file)),
+      );
+    }
+  }
+
+  /** Panel oeffnen, auf „Erzeugen“ stellen, die Aufgabe waehlen und die Datei als Vorlage setzen. Gerechnet wird erst auf Klick. */
+  private async openForImage(task: "edit" | "upscale", file: TFile): Promise<void> {
+    this.state.comfyTask = task;
+    await this.activateView();
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
+      const view = leaf.view;
+      if (view instanceof GeneratorView) view.showTab("generate");
+    }
+    await this.setInitImage(file);
   }
 
   private async activateView(): Promise<void> {

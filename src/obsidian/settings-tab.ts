@@ -1,24 +1,14 @@
 // Settings (UI-STANDARD §5): Server, Ausgabe, Presets, plus ein einmaliger Legacy-Cache-
 // Aufräumer für Bestandsinstallationen.
 //
-// Zweigleisig — EINE Wahrheit für beide Renderpfade (REGISTRY „Zweigleisige deklarative
-// Settings — eine-Wahrheit-Walker", Muster übernommen aus 3d-codeblocks/src/obsidian/settings.ts
-// in der minimalen Form, Hatch-Behandlung aus vault-rag/src/settings.ts):
-//
-// Ab Obsidian 1.13 fragt der Host `getSettingDefinitions()` ab und ruft `display()` nie —
-// nur so erscheinen die Einstellungen in der Settings-SUCHE. Unser `minAppVersion` ist 1.8.7,
-// dort gibt es die deklarative API nicht, der Host ruft `display()`. Deshalb ist
-// `getSettingDefinitions()` die einzige Definition, und `renderImperative()` zeichnet
-// DIESELBE Struktur mit der klassischen `Setting`-API nach. Kein zweiter Definitionsbaum,
-// der auseinanderlaufen kann, und der Versions-Floor bleibt, wo er ist (PROF-OBS-06).
+// Deklarativ (PROF-OBS-06): `getSettingDefinitions()` ist die einzige Definition; der Host zeichnet daraus und führt die
+// Einstellungs-SUCHE. Floor 1.15.1, ein `display()` gibt es nicht mehr; Neuzeichnen ist `this.update()`.
 //
 // Drei Zeilen sind `render`-Hatches (SettingDefinitionRender), weil sie sich nicht als
 // einzelnes Control ausdrücken lassen: der Server-Endpunkt (Textfeld UND Test-Knopf in
 // derselben Zeile), der Preset-Editor (zeichnet je Preset eine eigene Zeile) und der
-// Legacy-Cache-Aufräumer (erscheint erst nach einem asynchronen Check). Alles andere sind
-// reine Controls — inklusive der beiden Ordner-Felder, für die 1.13 mit `type: "folder"`
-// einen eigenen Suggester mitbringt; darunter setzt der Walker unseren vendorten
-// FolderSuggest ein.
+// Legacy-Cache-Aufräumer (erscheint erst nach einem asynchronen Check). Die Modell-Zeile der
+// eingebauten Engine ist der Kit-Baustein `model-row`. Alles andere sind reine Controls.
 import { App, Notice, PluginSettingTab, Setting, type SettingDefinitionItem } from "obsidian";
 import { sumBytes } from "../vendor/kit/asset-bytes";
 import { STEPS } from "../core/generation";
@@ -29,8 +19,9 @@ import { FolderSuggest } from "../vendor/kit-obsidian/folder-suggest";
 import { localImageEndpoints, type EndpointRole } from "../core/resolve-endpoint";
 import { getLang, t } from "../vendor/kit/i18n";
 import { validateSettings } from "../vendor/kit/settings_schema";
-import { applyDestructive, confirmAction } from "../vendor/kit-obsidian/confirm";
-import { renderSettingDefinitions, settingBodyHost, refreshSettingsTab } from "../vendor/kit-obsidian/settings_walker";
+import { applyDestructive } from "../vendor/kit-obsidian/confirm";
+import { settingBodyHost } from "../vendor/kit-obsidian/setting-body-host";
+import { buildModelRow, type ModelRowHandle, type ModelRowState } from "../vendor/kit-obsidian/model-row";
 import { buildEndpointSourceSection, findEndpointManager, type EndpointSourceBaseStrings } from "../vendor/kit-obsidian/endpoint-source";
 import { deleteLegacyCache, hasLegacyCache } from "./legacy-cache";
 import { helpSettingDefinitionFor } from "../vendor/kit-obsidian/help-setting";
@@ -39,13 +30,11 @@ import type LocalImageGeneratorPlugin from "../main";
 
 export class LigSettingTab extends PluginSettingTab {
   /** Ergebnis des asynchronen hasLegacyCache()-Checks: `null` = noch nicht geprüft.
-   *  Steuert das `visible`-Prädikat der Aufräum-Zeile in BEIDEN Renderpfaden. */
+   *  Steuert das `visible`-Prädikat der Aufräum-Zeile. */
   private legacyCache: boolean | null = null;
-  /** Cleanup-Funktion aus dem letzten renderSettingDefinitions()-Aufruf. */
-  private cleanupPrevious: () => void = () => {};
-  /** Statuszeile der Modell-Zeile — wird bei Fortschritts-Ticks in place aktualisiert; ein
-   *  Wechsel der Zustandsart (downloading → ready) zeichnet den Tab neu (andere Knöpfe). */
-  private modelStatusEl: HTMLElement | null = null;
+  /** Die Modell-Zeile (Kit `model-row`) — Fortschritts-Ticks derselben Zustandsart aktualisieren sie in place; ein Wechsel
+   *  der Zustandsart (downloading → verifying → ready) zeichnet den Tab neu, damit Statuswort und Knöpfe neu stehen. */
+  private modelRow: ModelRowHandle | null = null;
   private renderedEngineKind: EngineState["kind"] | null = null;
   private renderedMode: LigSettings["engine"] | null = null;
 
@@ -58,8 +47,8 @@ export class LigSettingTab extends PluginSettingTab {
       if (this.renderedMode === null) return; // Tab nicht offen
       const st = plugin.getEngineState();
       const sameShape = st.kind === this.renderedEngineKind && plugin.settings.engine === this.renderedMode;
-      if (sameShape && this.modelStatusEl) this.modelStatusEl.setText(engineStatusText(st));
-      else this.refreshUi();
+      if (sameShape && this.modelRow) this.modelRow.update();
+      else this.update();
     };
   }
 
@@ -72,7 +61,7 @@ export class LigSettingTab extends PluginSettingTab {
     const builtin = mode === "builtin";
     this.renderedMode = mode;
     // Bedingte Zeilen WEGLASSEN statt `visible: false`: Obsidian 1.13 cacht die Definitionen und
-    // wertet Prädikate nicht neu aus — nach einem Moduswechsel zeichnet refreshUi() (update())
+    // wertet Prädikate nicht neu aus — nach einem Moduswechsel zeichnet update()
     // den Tab mit den dann passenden Zeilen neu.
     const activeModel = modelById(this.plugin.settings.builtinModel);
     const modelRow: SettingDefinitionItem<keyof LigSettings> = {
@@ -248,7 +237,7 @@ export class LigSettingTab extends PluginSettingTab {
     const clean = typeof value === "string" ? value.trim() : value;
     if (key === "engine") {
       // Moduswechsel hat Seiteneffekte (GPU-Sessions frei, Server prüfen) — über das Plugin.
-      // Während einer Generierung lehnt es ab (Notice); refreshUi stellt den Dropdown zurück.
+      // Während einer Generierung lehnt es ab (Notice); update() stellt den Dropdown zurück.
       // VIER moegliche Werte seit dem Playground-Backend (`.claude/rules/modi-und-main.md` "Ein neuer Backend-Modus
       // faellt an rund einem Dutzend Stellen in den else-Zweig" — gilt fuer jeden weiteren
       // Wert genauso): eine Ternaerkette, die einen Wert nicht kennt, schaltet ihn hier
@@ -256,7 +245,7 @@ export class LigSettingTab extends PluginSettingTab {
       const next: EngineChoice =
         clean === "server" ? "server" : clean === "comfy" ? "comfy" : clean === "playground" ? "playground" : "builtin";
       await this.plugin.setEngine(next);
-      this.refreshUi();
+      this.update();
       return;
     }
     if (key === "builtinModel") {
@@ -272,7 +261,7 @@ export class LigSettingTab extends PluginSettingTab {
       // beim naechsten Laden `undefined` statt eines Modells.
       if (!isBuiltinModelId(clean)) return;
       await this.plugin.setBuiltinModel(clean);
-      this.refreshUi(); // Download-/Loeschen-Zeile zeigt jetzt ein anderes Modell
+      this.update(); // Download-/Loeschen-Zeile zeigt jetzt ein anderes Modell
       return;
     }
     const before = this.plugin.settings;
@@ -285,50 +274,48 @@ export class LigSettingTab extends PluginSettingTab {
       new Notice(t("settings.assetBaseUrl.rejected"));
     }
     await this.plugin.saveSettings();
-    if (rejected) this.refreshUi();
+    if (rejected) this.update();
   }
 
   // ── render-Hatches ───────────────────────────────────────────────────────
 
-  /** Modell-Zeile: Lizenz-Link in der Beschreibung, Status-Text und Knöpfe je Zustand. */
+  /** Modell-Zeile (Kit `model-row`, §8 „Modellzeile“): Name mit Größe, Lizenz-Link in der Beschreibung, Status mit Symbol und
+   *  Wort, Fortschritt und die Knöpfe des Zustands. Die Zeile liest den Zustand über den Port bei jedem `update()` frisch. */
   private renderModel(setting: Setting): void {
     this.ensureLegacyChecked();
-    const st = this.plugin.getEngineState();
-    const activeModel = modelById(this.plugin.settings.builtinModel);
-    this.renderedEngineKind = st.kind;
-    setting.descEl.createEl("br");
-    setting.descEl.createEl("a", { text: activeModel.license.name, href: activeModel.license.url });
-    this.modelStatusEl = setting.controlEl.createSpan({ text: engineStatusText(st), cls: "lig-model-status" });
-    const busy = st.kind === "downloading" || st.kind === "verifying";
-    if (busy) {
-      setting.addButton((b) => b.setButtonText(t("settings.model.cancel")).onClick(() => this.plugin.cancelDownload()));
-      return;
-    }
-    if (st.kind === "not-downloaded" || st.kind === "error") {
-      setting.addButton((b) =>
-        b.setButtonText(t("settings.model.download")).setCta().onClick(() => void this.plugin.startDownload()),
-      );
-    }
-    if (st.kind === "ready" || st.kind === "error") {
-      setting.addButton((b) => {
-        b.setButtonText(t("settings.model.remove"));
-        applyDestructive(b);
-        // Während einer Generierung gesperrt: die GPU-Sessions sind in Gebrauch.
-        if (this.plugin.isBusy()) {
-          b.setDisabled(true);
-          b.setTooltip(t("notice.busy"));
-        }
-        b.onClick(async () => {
-          const ok = await confirmAction(this.app, {
-            message: t("settings.model.removeConfirm", formatBytes(sumBytes(this.modelFiles(activeModel.id)))),
-            confirmLabel: t("settings.model.remove"),
-            cancelLabel: t("modal.cancel"),
-          });
-          if (!ok) return;
+    const id = this.plugin.settings.builtinModel;
+    const model = modelById(id);
+    const kind = this.plugin.getEngineState().kind;
+    this.renderedEngineKind = kind;
+    const size = formatBytes(sumBytes(this.modelFiles(id)));
+    // Die Zeile baut ihr eigenes `Setting`; die Hatch-Zeile des Hosts wird deshalb zum leeren Block.
+    this.modelRow = buildModelRow(settingBodyHost(setting), {
+      app: this.app,
+      name: t("settings.model.name", model.label, size),
+      desc: (el) => {
+        el.createSpan({ text: t("settings.model.desc", model.attribution, model.license.name) });
+        el.createEl("br");
+        el.createEl("a", { text: model.license.name, href: model.license.url });
+      },
+      confirmMessage: t("settings.model.removeConfirm", size),
+      strings: {
+        lang: getLang(),
+        download: () => t("settings.model.download"),
+        abort: t("settings.model.cancel"),
+        remove: t("settings.model.remove"),
+        cancel: t("modal.cancel"),
+        // Beim Laden, Prüfen der Grafikkarte und Prüfen der Dateien steht ein eigenes Wort neben dem Fortschrittstext.
+        ...(kind === "gpu-checking" || kind === "verifying" ? { statusLoading: t("settings.model.checking") } : {}),
+      },
+      port: {
+        state: () => engineRowState(this.plugin.getEngineState(), this.plugin.isBusy()),
+        download: () => void this.plugin.startDownload(),
+        abort: () => this.plugin.cancelDownload(),
+        remove: async () => {
           if (await this.plugin.removeModel(this.plugin.settings.builtinModel)) new Notice(t("settings.model.removed"));
-        });
-      });
-    }
+        },
+      },
+    });
   }
 
   /** Endpunkt-Zeile: mit installiertem LLM Endpoint Manager der Kit-Baustein
@@ -376,7 +363,7 @@ export class LigSettingTab extends PluginSettingTab {
       local: () => localImageEndpoints(this.plugin.settings.endpoint),
       strings,
       renderLocalList: () => this.renderServerFallback(setting),
-      rerender: () => this.refreshUi(),
+      rerender: () => this.update(),
     });
     // Keine Modell-Zeile (`modelRow: false` oben): "Der Server bestimmt das Modell ... es waehlt
     // nie ein Modell aus" (AGENTS.md, Keine-Attrappen-Linie) — resolveEndpointFor() in main.ts
@@ -427,7 +414,7 @@ export class LigSettingTab extends PluginSettingTab {
         await this.plugin.loadComfyLibrary();
       });
       tf.inputEl.addEventListener("blur", () => {
-        if (this.plugin.settings.comfyWorkflowFolder !== gezeichnet) this.refreshUi();
+        if (this.plugin.settings.comfyWorkflowFolder !== gezeichnet) this.update();
       });
     });
     const host = settingBodyHost(setting);
@@ -469,7 +456,7 @@ export class LigSettingTab extends PluginSettingTab {
         await this.plugin.saveSettings();
         this.plugin.refreshViews();
       },
-      rerender: () => this.refreshUi(),
+      rerender: () => this.update(),
     });
   }
 
@@ -487,7 +474,7 @@ export class LigSettingTab extends PluginSettingTab {
         // Nicht settingEl.remove(): der Zustand gehört ins Prädikat, sonst kommt die Zeile
         // beim nächsten Rebuild (Preset-Add, Settings-Suche) wieder.
         this.legacyCache = false;
-        this.refreshUi();
+        this.update();
       });
     });
   }
@@ -507,55 +494,32 @@ export class LigSettingTab extends PluginSettingTab {
     void hasLegacyCache().then((found) => {
       if (!found) return;
       this.legacyCache = true;
-      this.refreshUi();
+      this.update();
     });
   }
 
   hide(): void {
     this.legacyCache = null;
-    this.modelStatusEl = null;
+    this.modelRow = null;
     this.renderedEngineKind = null;
     this.renderedMode = null;
     super.hide();
   }
-
-  // ── Imperativer Fallback (Obsidian < 1.13) ───────────────────────────────
-  // Ab 1.13 ruft der Host getSettingDefinitions() selbst auf und display() wird nie
-  // aufgerufen; auf ≤1.12 fehlt der deklarative Renderpfad, dort ruft der Host display().
-  display(): void {
-    this.renderImperative();
-  }
-
-  private renderImperative(): void {
-    this.cleanupPrevious();
-    this.containerEl.empty();
-    this.cleanupPrevious = renderSettingDefinitions(
-      this.containerEl,
-      this.getSettingDefinitions(),
-      this,
-      this.app,
-    );
-  }
-
-  /** Re-Render des Tabs. Ab 1.13 exponiert das deklarative Framework update(); auf dem
-   *  <1.13-Fallback existiert die Methode nicht → renderImperative() erneut laufen. Der Cast
-   *  auf einen anonymen Typ nimmt `obsidianmd/no-unsupported-api` die Sicht auf
-   *  SettingTab.update (1.13-only). */
-  private refreshUi(): void {
-    refreshSettingsTab(this, () => this.renderImperative());
-  }
-
 }
 
-/** Kurzer Zustandstext für die Modell-Zeile (dieselben Keys wie die Panel-Statuszeile). */
-function engineStatusText(st: EngineState): string {
+/** Zustand der eingebauten Engine als Zustand der Kit-Zeile; der Text daneben ist derselbe wie in der Panel-Statuszeile. */
+function engineRowState(st: EngineState, busy: boolean): ModelRowState {
   switch (st.kind) {
-    case "gpu-checking": return t("status.gpuChecking");
-    case "gpu-missing": return st.reason === "no-webgpu" ? t("status.gpuMissing.noWebgpu") : t("status.gpuMissing.noF16");
-    case "not-downloaded": return t("status.notDownloaded");
-    case "downloading": return t("status.downloading", st.file, formatBytes(st.received), formatBytes(st.total), String(st.fileIndex), String(st.fileCount));
-    case "verifying": return t("status.verifying", st.file);
-    case "ready": return t("settings.model.ready");
-    case "error": return t("status.error", st.message);
+    case "gpu-checking": return { phase: "loading", cancellable: false, detail: t("status.gpuChecking") };
+    case "gpu-missing": return { phase: "unavailable", message: st.reason === "no-webgpu" ? t("status.gpuMissing.noWebgpu") : t("status.gpuMissing.noF16") };
+    case "not-downloaded": return { phase: "missing" };
+    case "downloading": return {
+      phase: "loading", done: st.received, total: st.total,
+      detail: t("status.downloading", st.file, formatBytes(st.received), formatBytes(st.total), String(st.fileIndex), String(st.fileCount)),
+    };
+    case "verifying": return { phase: "loading", detail: t("status.verifying", st.file) };
+    // Während einer Generierung ist „Entfernen“ gesperrt: die GPU-Sessions sind in Gebrauch.
+    case "ready": return { phase: "ready", removeBlocked: busy ? t("notice.busy") : undefined };
+    case "error": return { phase: "error", message: t("status.error", st.message), hasFiles: true, removeBlocked: busy ? t("notice.busy") : undefined };
   }
 }

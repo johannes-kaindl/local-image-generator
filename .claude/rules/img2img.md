@@ -1,7 +1,6 @@
 ---
 paths:
   - "src/obsidian/png.ts"
-  - "src/obsidian/image-picker.ts"
   - "src/core/pipeline/scheduler.ts"
   - "src/core/engine.ts"
   - "src/core/engine-sdxl.ts"

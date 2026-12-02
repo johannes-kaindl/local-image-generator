@@ -47,7 +47,7 @@ export interface LocalEngineDeps {
   initRuntime: (wasm: ArrayBuffer) => void;
   checkGpu: () => Promise<"ok" | "no-webgpu" | "no-f16">;
   /** RGBA → PNG-Data-URL (Canvas im Renderer, Fake im Test). */
-  encodePng: (rgba: Uint8ClampedArray, w: number, h: number) => string;
+  encodePng: (rgba: Uint8ClampedArray, w: number, h: number) => Promise<string>;
   /** Base64 (initImageData, img2img) → CHW-Float32-Pixel in Zielgroesse — DOM-Wandlung,
    *  injiziert wie encodePng, damit sie in Node per Fake testbar bleibt (echt: `decodeInitImage`
    *  aus `./png`, Canvas + createImageBitmap). Pflicht-Dep, auch wenn txt2img sie nie ruft. */
@@ -123,7 +123,7 @@ export class LocalEngineBackend implements ImageBackend {
       { prompt: req.prompt, steps, seed: req.seed, size, initPixels: init, denoising: req.denoising ?? undefined, signal: req.signal },
       (s, t) => this.onPhase?.("generating", s, t),
     );
-    const dataUrl = this.deps.encodePng(res.rgba, res.width, res.height);
+    const dataUrl = await this.deps.encodePng(res.rgba, res.width, res.height);
     // Wie A1111Client: nackte Base64 — main.ts hängt das data:-Präfix selbst an.
     return base64OfDataUrl(dataUrl);
   }

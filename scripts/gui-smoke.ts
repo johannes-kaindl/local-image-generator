@@ -1956,7 +1956,7 @@ async function downloadModelViaMock(cdp: Cdp, id: BuiltinModelId, timeoutMs: num
  *
  * Über das echte DROPDOWN geschaltet, nicht über einen direkten Settings-Write (Ruling des
  * Controllers, zweimal an einem Screenshot gemessen): nur `onChange` des Dropdowns ruft
- * `setBuiltinModel()` UND `refreshUi()`. Ein Test, der `settings.builtinModel` selbst setzt,
+ * `setBuiltinModel()` UND `update()`. Ein Test, der `settings.builtinModel` selbst setzt,
  * würde den Anlass des Wechsels wegnehmen und die Zeile bliebe unverändert stehen — ohne dass
  * das etwas über einen Bug im Plugin aussagt.
  */
@@ -1980,11 +1980,11 @@ async function runModelSwitchCheck(cdp: Cdp): Promise<void> {
     app.setting.openTabById(${JSON.stringify(PLUGIN_ID)});
     await new Promise((r) => setTimeout(r, 300));
     // Obsidian 1.13 cacht getSettingDefinitions() und wertet sie nicht bei jedem Oeffnen neu
-    // aus (AGENTS.md-Gotcha) — nur der eigene Dropdown-onChange ruft refreshUi(). Der Engine-
+    // aus (AGENTS.md-Gotcha) — nur der eigene Dropdown-onChange ruft update(). Der Engine-
     // Wechsel VOR diesem Punkt lief ueber plugin.setEngine() direkt (Punkt 20 selbst braucht
     // das nicht — nur die anderen drei Punkte in diesem Block), der Settings-Tab weiss davon
     // also noch nichts. Erzwungenes update() gleicht das aus, bevor "vorher" gelesen wird; der
-    // Wechsel UNTEN geht ueber das echte Dropdown und loest refreshUi() dann selbst aus.
+    // Wechsel UNTEN geht ueber das echte Dropdown und loest update() dann selbst aus.
     if (app.setting.activeTab && typeof app.setting.activeTab.update === "function") app.setting.activeTab.update();
     const doc = app.setting?.activeTab?.containerEl?.ownerDocument ?? document;
     const namen = () => [...doc.querySelectorAll(".setting-item-name")].map((el) => el.textContent.trim());

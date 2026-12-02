@@ -578,7 +578,7 @@ async function settingsBild(port: number, outDir: string, modus: "builtin" | "se
     // Obsidian 1.13 cacht `getSettingDefinitions()` und wertet die Praedikate nicht neu aus:
     // ein vorab gesetzter Wert faerbt zwar das Dropdown, laesst darunter aber die Zeile des
     // ALTEN Modus stehen. Gemessen 2026-08-21: „Server" gewaehlt, darunter die
-    // SD-Turbo-Modellzeile. Das `onChange` des Dropdowns ruft `refreshUi()` — also den Weg
+    // SD-Turbo-Modellzeile. Das `onChange` des Dropdowns ruft `update()` — also den Weg
     // gehen, den auch der Nutzer geht, statt den Zustand danebenzulegen.
     await fenster.evaluate(`
       const sel = [...document.querySelectorAll(".setting-item select, select.dropdown")]

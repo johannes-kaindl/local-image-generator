@@ -5,7 +5,7 @@ const notices = vi.hoisted(() => [] as string[]);
 vi.mock("obsidian", () => {
   class Empty {}
   return {
-    PluginSettingTab: class { constructor(public app: unknown, public plugin: unknown) {} },
+    PluginSettingTab: class { constructor(public app: unknown, public plugin: unknown) {} update() {} },
     Notice: class { constructor(msg: string) { notices.push(msg); } },
     Setting: Empty, Modal: Empty, ButtonComponent: Empty, FuzzySuggestModal: Empty, TFile: Empty, AbstractInputSuggest: Empty, TFolder: Empty,
   };
@@ -23,8 +23,7 @@ describe("Einstellung „Download-Quelle“ (assetBaseUrl)", () => {
   function build(start: string) {
     const plugin = { settings: { ...DEFAULT_SETTINGS, assetBaseUrl: start } as LigSettings, saveSettings: vi.fn(async () => {}) };
     const tab = new LigSettingTab({} as never, plugin as never);
-    const refresh = vi.fn();
-    (tab as unknown as { refreshUi: () => void }).refreshUi = refresh;
+    const refresh = vi.spyOn(tab as unknown as { update: () => void }, "update");
     return { plugin, tab, refresh };
   }
 

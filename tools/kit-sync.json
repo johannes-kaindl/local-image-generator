@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.115.0"
+      "ref": "0.116.0"
     },
     "code-kit": {
-      "ref": "0.96.0"
+      "ref": "0.97.0"
     }
   },
   "targets": [
@@ -39,6 +39,7 @@
         "multipart-body",
         "num",
         "png-size",
+        "race-abort",
         "reasoning",
         "rel-path",
         "sampling-profiles",
@@ -58,6 +59,12 @@
       "modules": [
         "asset-store",
         "cache-download"
+      ],
+      "rewrite": [
+        [
+          "../pure/",
+          "./"
+        ]
       ]
     },
     {
@@ -109,10 +116,14 @@
         "hub",
         "image-crop",
         "model-picker",
+        "model-row",
         "open-note",
         "path-reservation",
+        "pick-note",
         "plugin-api",
+        "plugin-language",
         "plugin-settings",
+        "raster-canvas",
         "resolve-link",
         "safe-file-name",
         "secrets",
@@ -121,6 +132,7 @@
         "settings_walker",
         "shortcuts-bridge",
         "sidebar-view",
+        "status-indicator",
         "text-socket",
         "vault-folder",
         "watch-folder"
@@ -141,7 +153,8 @@
       "source": "obsidian-kit",
       "from": "src/testing",
       "modules": [
-        "kit-css"
+        "kit-css",
+        "obsidian-mock"
       ]
     }
   ]

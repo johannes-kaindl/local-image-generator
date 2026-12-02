@@ -1,18 +1,19 @@
 import type { Crop } from "../vendor/kit/crop";
+import { bytesToBase64 } from "../vendor/kit/data-url";
 import { drawCroppedImage } from "../vendor/kit-obsidian/image-crop";
-// zurueckgeholt aus local-image-generator@0.4.4, 2026-08-19 (rgbaToDataUrl)
+import { encodeCanvas, openRasterCanvas } from "../vendor/kit-obsidian/raster-canvas";
 // RGBA → PNG über den nativen Canvas (keine Encoder-Dependency) für die eingebaute Engine;
-// der Server liefert fertiges PNG, dort bleibt nur der Decode nötig.
-export function rgbaToDataUrl(rgba: Uint8ClampedArray, w: number, h: number): string {
-  const canvas = createEl("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("canvas 2d context unavailable");
+// der Server liefert fertiges PNG, dort bleibt nur der Decode nötig. Fläche und Kodierung sind der Kit-Baustein `raster-canvas`
+// (Fehler als Wert); der Vertrag der Engine ist „dataUrl oder Wurf“, deshalb wirft diese Hülle.
+export async function rgbaToDataUrl(rgba: Uint8ClampedArray, w: number, h: number): Promise<string> {
+  const opened = openRasterCanvas(w, h);
+  if (!opened.ok) throw new Error(opened.detail);
   // Frische Kopie: garantiert einen plain-ArrayBuffer-Puffer (ImageData akzeptiert
   // unter TS' generischem ArrayBuffer-Typing kein Uint8ClampedArray<ArrayBufferLike>).
-  ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba), w, h), 0, 0);
-  return canvas.toDataURL("image/png");
+  opened.ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba), w, h), 0, 0);
+  const png = await encodeCanvas(opened.canvas, { format: "png" });
+  if (!png.ok) throw new Error(png.detail);
+  return `data:${png.mime};base64,${bytesToBase64(png.bytes)}`;
 }
 
 /** Der Base64-Teil einer dataUrl, ohne `data:<mime>;base64,`-Praefix — genau die Form, die

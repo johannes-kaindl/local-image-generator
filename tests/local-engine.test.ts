@@ -66,7 +66,7 @@ function makeDeps(log: string[]): LocalEngineDeps & { released: number } {
       return { ...s, release: async () => { state.released++; } };
     },
     checkGpu: async () => "ok",
-    encodePng: (rgba, w, h) => `data:image/png;base64,${w}x${h}:${rgba.length}`,
+    encodePng: async (rgba, w, h) => `data:image/png;base64,${w}x${h}:${rgba.length}`,
     // txt2img-Default fuer alle bestehenden Tests, die decodeImage nicht selbst setzen —
     // wird bei initImageData: null (der Regelfall hier) nie aufgerufen.
     decodeImage: async () => new Float32Array(3 * 512 * 512),

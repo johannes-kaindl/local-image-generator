@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- **ComfyUI mode: edit or upscale an image from the context menu.** Right-click an image file (file list, tab, or an embedded image) and pick *Edit image with ComfyUI* or *Upscale image with ComfyUI*; the panel opens on that task with the file as template and nothing runs until you click. An entry appears only when your workflow folder holds a workflow for that task.
+
+### Changed
+
+- **Requires Obsidian 1.15.1 or newer** (was 1.11.4).
+- The model row of the built-in engine in the settings now shows a status symbol with a word, a progress bar while downloading, *Retry* after an error, and a locked *Remove* with its reason while an image is being generated.
+- Kit pins move to obsidian-kit 0.116.0 and code-kit 0.97.0; the settings page is drawn only from its declarative definitions, the image picker and the PNG encoding of the built-in engine use the shared Kit building blocks.
+
 ## [0.24.0] — 2026-12-01
 
 ### Changed
