@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.25.0] — 2026-12-02
+
 ### Fixed
 
 - **ComfyUI settings: the *Workflow folder* field was missing from the settings page** (since 0.23.0). Only the list of detected files was drawn, so a new setup had no way to choose the folder. A folder already stored in your settings keeps working.
