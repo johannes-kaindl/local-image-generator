@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- **Commands at the Obsidian command line.** `local-image-generator:status`, `:history`, `:workflows` and `:check-server`. All of them only read: no command generates an image, downloads or loads a model, or writes to the vault. See *Command line* in the README.
+
 ## [0.25.0] — 2026-12-02
 
 ### Fixed

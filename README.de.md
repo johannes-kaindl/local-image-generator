@@ -202,6 +202,37 @@ Der zentrale Guide — die Import-Fragen des Kurzbefehls, die vollständige Fehl
   <img src="https://raw.githubusercontent.com/johannes-kaindl/local-image-generator/main/docs/images/result-note.png" alt="Eine Ergebnis-Notiz: das Rezept im Frontmatter — Prompt, Seed, Schritte, CFG, Modell, Größe und Bilddatei — darunter das eingebettete Bild." width="496">
 </p>
 
+## Kommandozeile
+
+Das Plugin meldet Befehle an der Kommandozeilen-Schnittstelle von Obsidian an (sie muss in den allgemeinen Einstellungen von Obsidian eingeschaltet sein). Sie laufen als `obsidian <befehl>`, arbeiten gegen die laufende Desktop-App und antworten auf Englisch. Alle lesen nur: Kein Befehl erzeugt ein Bild, lädt ein Modell herunter oder in den Speicher oder schreibt in den Vault. Für Skripte `format=json` anhängen und in dieser Antwort an `ok` ablesen, ob der Aufruf gelungen ist.
+
+Ein Plugin-Befehl in einem Vault, der nicht der Standard-Vault ist, wird nur mit `vault=<Name>` an **erster** Stelle erreicht; ohne antwortet das CLI `Error: Command … not found`. Der Exit-Code des CLI ist auch bei Fehlern 0; `obsidian-shell run` macht daraus 20.
+
+| Befehl | Parameter | Was er tut |
+|---|---|---|
+| `local-image-generator:status` | | Nennt die Befehle und den Zustand: Engine, Bereitschaft, Server- oder Modellzustand, Ausgabe-Einstellungen, Zahl der Verlaufseinträge |
+| `local-image-generator:history` | `limit=<n>` (1 bis 20, Vorgabe 10) | Die Rezepte des Reiters **Verlauf**, neueste zuerst, mit Prompts und dem Vault-Pfad einer Vorlage |
+| `local-image-generator:workflows` | | Liest den ComfyUI-Workflow-Ordner aus den Einstellungen und nennt je Datei die Rolle oder warum sie nicht nutzbar ist |
+| `local-image-generator:check-server` | | Fragt den eingestellten Bildserver oder ComfyUI-Server, ob er antwortet, wie **Verbindung testen** |
+
+`status` zeigt keine Serveradresse und keinen Prompt. `workflows` wird abgelehnt, solange kein Workflow-Ordner gesetzt ist. `check-server` wird in den Engines Eingebaut und Image Playground und ohne Adresse abgelehnt; ein Server, der nicht antwortet, ist ein gelungener Aufruf mit `"reachable":false`.
+
+```text
+$ obsidian local-image-generator:history limit=2
+2 of 3 history entries, newest first.
+1. 2026-01-03T10:00:00 seed 3, 512x512, invented: a lighthouse at dusk
+2. 2026-01-02T10:00:00 seed 2, 512x512, invented: a paper boat
+
+$ obsidian local-image-generator:workflows
+3 workflow files in Flows, 2 usable.
+bigger.api.json: upscale (in use)
+broken.json: not usable (json)
+paint.api.json: txt2img (in use)
+
+$ obsidian local-image-generator:check-server format=json
+{"contract":1,"ok":true,"command":"local-image-generator:check-server","effect":"none","paths":[],"data":{"engine":"comfy","reachable":true,"model":null}}
+```
+
 ## Voraussetzungen
 
 - **Mobil funktioniert nur Image Playground.** Eingebaut, Server und ComfyUI brauchen alle ein Desktop-Obsidian — eine GPU oder einen erreichbaren lokalen Server. Image Playground braucht **iOS/macOS 26+ und Apple Intelligence**; ohne passendes Gerät oder OS ist dieser Modus schlicht nicht nutzbar — dann einen der drei anderen auf dem Desktop wählen.
