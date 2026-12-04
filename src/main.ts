@@ -44,6 +44,8 @@ import { resolveImageEndpoint, type EndpointRole } from "./core/resolve-endpoint
 import { findEndpointManager } from "./vendor/kit-obsidian/endpoint-source";
 import { formatBytes, partialDownloadLabel, type EngineState, type GenParams, type PanelState, type ServerState } from "./core/viewmodel";
 import { confirmAction } from "./vendor/kit-obsidian/confirm";
+import { cliState, imageCliActions } from "./obsidian/cli";
+import { registerCliActions } from "./vendor/kit-obsidian/cli-actions";
 import { comfyTransport, httpGetJson, httpPostJson } from "./obsidian/http";
 import { hasLegacyCache } from "./obsidian/legacy-cache";
 import { LocalEngineBackend, SessionBuildTimeout } from "./obsidian/local-engine";
@@ -353,6 +355,9 @@ export default class LocalImageGeneratorPlugin extends Plugin {
     this.registerView(VIEW_TYPE, (leaf) => new GeneratorView(leaf, host));
     this.addRibbonIcon("image-plus", t("view.title"), () => void this.activateView());
     this.addCommand({ id: "open", name: t("cmd.open"), callback: () => void this.activateView() });
+    // Die Befehle am Obsidian-CLI (`local-image-generator:status` und die Aktionen aus `obsidian/cli.ts`, alle nur lesend);
+    // ohne die API in der App geschieht nichts.
+    registerCliActions(this, imageCliActions(this), { state: () => cliState(this) });
     // Rechtsklick auf eine Bilddatei (Dateiliste, Reiter, Bild-Einbettung): ComfyUI-Aufgaben mit dieser Datei als Vorlage.
     this.registerEvent(this.app.workspace.on("file-menu", (menu, file) => {
       if (file instanceof TFile) this.addImageMenuItems(menu, file);
@@ -414,6 +419,11 @@ export default class LocalImageGeneratorPlugin extends Plugin {
 
   getEngineState(): EngineState {
     return this.state.engine;
+  }
+
+  /** Der zuletzt ermittelte Serverzustand (Server- und ComfyUI-Modus); netzfrei. */
+  serverState(): ServerState {
+    return this.state.server;
   }
 
   /** Läuft gerade eine Generierung (oder das Laden davor)? Modus-Wechsel und Entfernen warten
