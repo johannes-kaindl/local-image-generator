@@ -54,8 +54,9 @@ function vault() {
   return { app, writes };
 }
 
-async function load(settings: Partial<LigSettings> = {}) {
+async function load(settings: Partial<LigSettings> = {}, manager?: unknown) {
   const { app, writes } = vault();
+  if (manager !== undefined) app.plugins = { plugins: { "llm-endpoint-manager": { api: manager } }, enabledPlugins: new Set(["llm-endpoint-manager"]) };
   const Ctor = LocalImageGeneratorPlugin as unknown as new (app: unknown, manifest: unknown) => LocalImageGeneratorPlugin;
   const plugin = new Ctor(app, { id: ID, name: "Local Image Generator", version: "9.9.9" });
   const saved: unknown[] = [];
@@ -181,7 +182,54 @@ describe("workflows", () => {
   });
 });
 
+/** A stand-in for the API of the LLM Endpoint Manager: lists the given endpoints, resolves as told. */
+function endpointManager(endpoints: { enabled: boolean }[], resolve: () => Promise<unknown> = async () => ({ error: "no-endpoint" })) {
+  return {
+    version: 1, resolve, materialize: async () => ({ error: "not-found" }),
+    list: () => endpoints.map((e, i) => ({ id: `e${i}`, label: "invented", url: "http://127.0.0.1:9", provider: "custom", capabilities: ["image"], hasSecret: false, ...e })),
+    get: () => null, models: async () => [], importEndpoints: async () => ({ added: [], merged: [], skipped: [] }), on: () => () => {},
+  };
+}
+
 describe("check-server", () => {
+  it("says that no endpoint of the manager could be used, not that no address is set", async () => {
+    const { plugin } = await load({}, endpointManager([{ enabled: true }, { enabled: true }, { enabled: false }]));
+    const env = await json(plugin, "check-server");
+    expect(env).toMatchObject({ ok: true, effect: "none", data: { reachable: false, model: null, enabled_endpoints: 2 } });
+    const text = await runCli(plugin, `${ID}:check-server`, {});
+    expect(text).toContain("of 2 enabled image endpoints of the LLM Endpoint Manager none answered, or its key is missing");
+    expect(text).not.toContain("no server address is set");
+    expect(net.calls).toEqual([]);
+  });
+
+  it("names a manager without an image endpoint and one with all of them switched off", async () => {
+    const none = (await json((await load({}, endpointManager([]))).plugin, "check-server")).error;
+    expect(none).toMatchObject({ code: "refused", message: "the LLM Endpoint Manager has no endpoint for images" });
+    const off = (await json((await load({}, endpointManager([{ enabled: false }]))).plugin, "check-server")).error;
+    expect(off).toMatchObject({ code: "refused", message: "every image endpoint of the LLM Endpoint Manager is switched off (1)" });
+  });
+
+  it("fails after 240 seconds when the manager does not come to an end", async () => {
+    const { plugin, writes, saved } = await load({ engine: "comfy" }, endpointManager([{ enabled: true }], async () => ({ error: "no-endpoint" })));
+    const manager = (plugin.app as unknown as { plugins: { plugins: Record<string, { api: { resolve: () => Promise<unknown> } }> } }).plugins.plugins["llm-endpoint-manager"]!.api;
+    manager.resolve = () => new Promise(() => {});
+    vi.useFakeTimers();
+    try {
+      let answer: string | null = null;
+      void runCli(plugin, `${ID}:check-server`, { format: "json" }).then((a) => { answer = a; });
+      await vi.advanceTimersByTimeAsync(239_000);
+      expect(answer).toBeNull();
+      await vi.advanceTimersByTimeAsync(1_000);
+      const env = JSON.parse(answer!);
+      expect(validateCliEnvelope(env)).toEqual([]);
+      expect(env).toMatchObject({ ok: false, error: { code: "failed", message: "the test did not come to an end within 240 seconds" } });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(writes).toEqual([]);
+    expect(saved).toEqual([]);
+  });
+
   it("asks the server once and names its model", async () => {
     const { plugin, writes, saved } = await load();
     const env = await json(plugin, "check-server");

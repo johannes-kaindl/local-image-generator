@@ -2,6 +2,7 @@
 // All of them only read: nothing here generates an image, loads a model or writes to the vault. Each action asks the same
 // function the surface asks (`api.status()`, `loadComfyLibrary()`, `checkServer()`, the history behind the History tab) and
 // turns the result into an answer. The answers are English and do not go through the plugin's i18n.
+import type { App } from "obsidian";
 import type { ActiveWorkflow, LibraryState } from "../core/comfy/library";
 import type { WorkflowRole } from "../core/comfy/workflow";
 import { HISTORY_LIMIT } from "../core/history";
@@ -10,7 +11,9 @@ import type { ImageGenerationApi } from "../core/plugin-api";
 import type { HistoryEntry, LigSettings } from "../core/settings";
 import type { EngineState, ServerState } from "../core/viewmodel";
 import type { CliAction } from "../vendor/kit-obsidian/cli-actions";
+import { findEndpointManager } from "../vendor/kit-obsidian/endpoint-source";
 import { CliActionError, cliNumberParam, cliStateText, type CliOutcome } from "../vendor/kit/cli-contract";
+import { withTimeout } from "../vendor/kit/timeout";
 
 /** What the actions need from the plugin. The plugin itself is the host, so every call reads the current state. */
 export interface CliHost {
@@ -27,6 +30,8 @@ export interface CliHost {
 }
 
 const HISTORY_DEFAULT = 10;
+/** The longest `check-server` waits, from the first probe of an LLM Endpoint Manager to the answer of the server. */
+const CHECK_SERVER_DEADLINE_MS = 240_000;
 const ROLES: readonly WorkflowRole[] = ["txt2img", "edit", "upscale"];
 
 const plural = (n: number, word: string, many = `${word}s`): string => `${n} ${n === 1 ? word : many}`;
@@ -151,15 +156,40 @@ async function listWorkflows(host: CliHost): Promise<CliOutcome> {
   };
 }
 
-async function testServer(host: CliHost): Promise<CliOutcome> {
+/** `checkServer()` came back without an address. Without the LLM Endpoint Manager that means the setting is empty; with it the
+ *  manager may well hold addresses and have found none it could use, and the answer has to say which of the two it was. */
+function withoutAddress(app: App, engine: LigSettings["engine"]): CliOutcome {
+  const manager = findEndpointManager(app);
+  if (manager === null) {
+    throw new CliActionError("refused", "no server address is set", "Set the endpoint in the settings of the plugin.");
+  }
+  const listed = manager.list({ capability: "image" });
+  const enabled = listed.filter((e) => e.enabled).length;
+  if (listed.length === 0) {
+    throw new CliActionError("refused", "the LLM Endpoint Manager has no endpoint for images", "Add one there, or give an existing one the capability for images.");
+  }
+  if (enabled === 0) {
+    throw new CliActionError("refused", `every image endpoint of the LLM Endpoint Manager is switched off (${listed.length})`, "Switch one on there.");
+  }
+  return {
+    summary: `No image server could be used: of ${plural(enabled, "enabled image endpoint")} of the LLM Endpoint Manager none answered, or its key is missing.`,
+    effect: "none",
+    data: { engine, reachable: false, model: null, enabled_endpoints: enabled },
+  };
+}
+
+async function testServer(app: App, host: CliHost): Promise<CliOutcome> {
   const engine = host.settings.engine;
   if (!usesServer(host.settings)) {
     throw new CliActionError("refused", `the engine "${engine}" has no server to test`, 'Choose the engine "Server" or "ComfyUI" in the settings of the plugin.');
   }
-  const server = await host.checkServer();
-  if (server.kind === "unconfigured") {
-    throw new CliActionError("refused", "no server address is set", "Set the endpoint in the settings of the plugin, or in the LLM Endpoint Manager if it is installed.");
+  // The request itself gives up after a few seconds, but an LLM Endpoint Manager probes its endpoints one after another first.
+  const raced = await withTimeout(host.checkServer(), CHECK_SERVER_DEADLINE_MS, window);
+  if (raced.timedOut) {
+    throw new CliActionError("failed", `the test did not come to an end within ${CHECK_SERVER_DEADLINE_MS / 1000} seconds`, "Look at the image endpoints in the LLM Endpoint Manager.");
   }
+  const server = raced.value;
+  if (server.kind === "unconfigured") return withoutAddress(app, engine);
   if (server.kind === "checking") throw new CliActionError("failed", "the test did not come to an end");
   const reachable = server.kind === "ok";
   const model = server.kind === "ok" ? server.modelName : null;
@@ -193,7 +223,7 @@ export function imageCliActions(host: CliHost): CliAction[] {
       name: "check-server",
       description: 'Ask the configured image server or ComfyUI server whether it answers, as "Test connection" does. Generates nothing.',
       writes: false,
-      run: () => testServer(host),
+      run: (call) => testServer(call.app, host),
     },
   ];
 }
