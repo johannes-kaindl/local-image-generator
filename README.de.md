@@ -215,6 +215,8 @@ Ein Plugin-Befehl in einem Vault, der nicht der Standard-Vault ist, wird nur mit
 | `local-image-generator:workflows` | | Liest den ComfyUI-Workflow-Ordner aus den Einstellungen und nennt je Datei die Rolle oder warum sie nicht nutzbar ist |
 | `local-image-generator:check-server` | | Fragt den eingestellten Bildserver oder ComfyUI-Server, ob er antwortet, wie **Verbindung testen** |
 
+`check-server` wartet höchstens 3 Sekunden auf die Antwort des Servers; danach gelingt der Aufruf trotzdem, mit `"reachable":false`. Ist der LLM Endpoint Manager installiert, wählt er zuerst die Adresse und prüft dafür selbst (bis etwa 10 Sekunden je Bild-Endpunkt, nacheinander); findet er keinen erreichbaren, endet der Aufruf mit dem Fehler `refused`. Diese Grenzen sind aus dem Code gelesen; die Dauer an einem echten Server ist nicht gemessen.
+
 `status` zeigt keine Serveradresse und keinen Prompt. `workflows` wird abgelehnt, solange kein Workflow-Ordner gesetzt ist. `check-server` wird in den Engines Eingebaut und Image Playground und ohne Adresse abgelehnt; ein Server, der nicht antwortet, ist ein gelungener Aufruf mit `"reachable":false`.
 
 ```text
