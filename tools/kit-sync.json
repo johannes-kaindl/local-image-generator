@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.116.0"
+      "ref": "0.131.0"
     },
     "code-kit": {
-      "ref": "0.97.0"
+      "ref": "0.109.0"
     }
   },
   "targets": [
@@ -16,10 +16,7 @@
         "asset-bytes",
         "chat-archive",
         "chat-history",
-        {
-          "name": "cli-contract",
-          "ref": "0.103.0"
-        },
+        "cli-contract",
         "crop",
         "data-url",
         "debounce",
@@ -35,10 +32,7 @@
         "folder-scope",
         "format-bytes",
         "i18n",
-        {
-          "name": "is-record",
-          "ref": "0.103.0"
-        },
+        "is-record",
         "local-stamp",
         "loopback",
         "model-choice",
@@ -112,10 +106,7 @@
       "source": "obsidian-kit",
       "from": "src/obsidian",
       "modules": [
-        {
-          "name": "cli-actions",
-          "ref": "0.121.0"
-        },
+        "cli-actions",
         "clock",
         "confirm",
         "create-note",
@@ -165,10 +156,7 @@
       "from": "src/testing",
       "modules": [
         "kit-css",
-        {
-          "name": "obsidian-mock",
-          "ref": "0.121.0"
-        }
+        "obsidian-mock"
       ]
     }
   ]

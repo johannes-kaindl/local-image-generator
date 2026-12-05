@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - **Commands at the Obsidian command line.** `local-image-generator:status`, `:history`, `:workflows` and `:check-server`. All of them only read: no command generates an image, downloads or loads a model, or writes to the vault. `check-server` takes at most 240 seconds, also with the LLM Endpoint Manager in front, and names the reason when the manager yields no usable address. See *Command line* in the README.
 
+### Changed
+
+- Kit pins move to obsidian-kit 0.131.0 and code-kit 0.109.0; the blocks on the settings page that draw their own content (model row, endpoint section, workflow folder, presets) take the side padding and the divider of the neighbouring rows.
+
 ## [0.25.0] — 2026-12-02
 
 ### Fixed
