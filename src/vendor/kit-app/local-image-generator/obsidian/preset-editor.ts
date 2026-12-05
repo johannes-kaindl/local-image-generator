@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/apps/local-image-generator/obsidian/preset-editor.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.1, src/apps/local-image-generator/obsidian/preset-editor.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Preset-Editor für den Settings-Tab.
 import { Notice, Setting } from "obsidian";
 import type { StylePreset } from "../core/settings";

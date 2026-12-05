@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/apps/local-image-generator/obsidian/local-engine.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.1, src/apps/local-image-generator/obsidian/local-engine.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Eingebautes Backend: SD-Turbo im Renderer über onnxruntime-web/WebGPU.
 // Implementiert dasselbe ImageBackend wie der A1111Client — der Router in main.ts sieht keinen
 // Unterschied. Alles Schwere ist injiziert (Store, Session-Fabrik, Runtime-Init, GPU-Check,

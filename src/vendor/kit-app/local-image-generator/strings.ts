@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/apps/local-image-generator/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.1, src/apps/local-image-generator/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Plugin-eigene UI-Chrome-Strings (Buttons, Settings, Notices). registerI18n() wird EINMALIG
 // im onload aufgerufen (vor addCommand/addSettingTab/addRibbonIcon/registerView), siehe
 // Vault-Cockpit `_SDD/2026-07-17-i18n-design.md` §2.

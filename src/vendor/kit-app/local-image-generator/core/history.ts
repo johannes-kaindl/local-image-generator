@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/apps/local-image-generator/core/history.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.1, src/apps/local-image-generator/core/history.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Prompt-Historie — pure. MRU: neueste zuerst. Dedup nach vollem Rezept (prompt+seed+steps),
 // damit Variationen (gleicher Prompt, anderer Seed) erhalten bleiben, aber echte 1:1-
 // Wiederholungen kollabieren. Das Limit ist bewusst eine Konstante (YAGNI, kein Regler).

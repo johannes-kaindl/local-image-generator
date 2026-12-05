@@ -7,7 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 
 - The plugin code now lives in obsidian-kit as the app `local-image-generator` and is vendored into this repository; the plugin itself only mounts it and supplies the asset manifest of the built-in engine. Settings, commands, command-line actions and the plugin API v1 are unchanged. `styles.css` is generated from the app and the Kit blocks; compared with 0.25.0 it carries four additional rules of the newer segmented-control block (switches inside a settings row, on phones and in narrow containers).
-- Kit pins move to obsidian-kit 0.127.0 and code-kit 0.106.0.
+- Kit pins move to obsidian-kit 0.127.1 and code-kit 0.106.1.
 
 ### Added
 

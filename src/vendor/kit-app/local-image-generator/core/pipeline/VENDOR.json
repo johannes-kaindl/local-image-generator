@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.127.0",
-  "sha": "5168602",
+  "version": "0.127.1",
+  "sha": "4e66247",
   "vendored": "f16.ts, image.ts, prng.ts, scheduler.ts, tokenizer.ts",
   "license": "AGPL-3.0-or-later"
 }

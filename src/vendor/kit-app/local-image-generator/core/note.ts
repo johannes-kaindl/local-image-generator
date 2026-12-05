@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/apps/local-image-generator/core/note.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.1, src/apps/local-image-generator/core/note.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Ergebnis-Notiz — pure Builder: Frontmatter + Embed. Kein Vault-Zugriff;
 // Pfad und Link kommen von außen. Muster übernommen von image-to-markdown/src/img_to_md.ts
 // (lines[]-Builder, IO injiziert) — dessen schwaches Escaping aber NICHT: das Quoting
