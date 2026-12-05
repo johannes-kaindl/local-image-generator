@@ -262,6 +262,10 @@ Der Reroll-Lauf (Punkt 11) wird bewusst ausgewartet, bevor die Historie zurückg
 
 <!-- Neueste zuerst. CORE-TEST-02 verlangt den festgehaltenen Lauf als Nachweis. -->
 
+### 2026-12-05 · Welle 42 (Code als Kit-App vendort, reiner Umzug) · Obsidian 1.15.1 · beide Mocks · Basis und Umzugsstand je **43 grün · 0 rot · 16 übersprungen · 1 nichts gemessen** (60 Punkte)
+
+Beide Läufe nacheinander unter gleichen Bedingungen: Basis `7027b1c` und Umzugsstand `fa3819f`, Zweitinstanz auf Port 9804, A1111-Mock auf 7861, ComfyUI-Mock auf 9805, über `messlauf.sh`. Status je Prüfpunkt namentlich gleich (60 von 60). Nichts gemessen: 51 (braucht einen echten Draw Things); die Modell-Punkte der eingebauten Engine zählen zu den übersprungenen (kein `--builtin`). Bilder von Panel und Einstellungsseite, hell und dunkel: Einstellungsseite pixelgleich, im Panel weicht allein der zufällige Seed ab. Der Treiber verlangt den Vault-Namen `local-image-generator`, auch mit `--vault`: eine eigene Vault-Kopie neben dem Staging-Vault gleichen Namens liegt deshalb in einem Unterordner (`VAULT=<ordner>/local-image-generator`).
+
 ### 2026-12-02 · Welle 40 (Floor 1.15.1, Kit 0.116.0/0.97.0, Kontextmenü, Workflow-Ordner-Feld) · Staging-Vault · beide Mocks · **43 grün · 0 rot · 16 übersprungen · 1 nichts gemessen** (60 Punkte)
 
 Zweitinstanz auf Port 9827, Mocks auf 9828 (A1111) und 9829 (ComfyUI), `OHNE_SETUP=1` nach `npm run deploy` in den Staging-Vault. Neu: 58 und 59. Nichts gemessen: 51 (braucht einen echten Draw-Things-Server). Außerhalb des Treibers am Bild geprüft (hell, dunkel, Desktop, Mobil per `emulateMobile`): Modellzeile in den Zuständen nicht geladen, Prüfung, nicht verfügbar, Laden, bereit, Fehler, mit gestelltem Engine-Zustand. Der Mangel hinter 59 fiel an diesen Bildern auf; der Unit-Test dazu (`tests/settings-workflow-row.test.ts`) war vor der Korrektur rot.

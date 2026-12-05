@@ -1,16 +1,20 @@
 ---
 paths:
   - "styles.css"
-  - "src/obsidian/view.ts"
-  - "src/obsidian/hub.ts"
-  - "src/obsidian/generate-panel.ts"
-  - "src/obsidian/history-panel.ts"
-  - "src/obsidian/settings-tab.ts"
+  - "src/vendor/kit-app/local-image-generator/obsidian/view.ts"
+  - "src/vendor/kit-app/local-image-generator/obsidian/hub.ts"
+  - "src/vendor/kit-app/local-image-generator/obsidian/generate-panel.ts"
+  - "src/vendor/kit-app/local-image-generator/obsidian/history-panel.ts"
+  - "src/vendor/kit-app/local-image-generator/obsidian/settings-tab.ts"
 ---
 
 # Panel, Settings-Tab und Stylesheet
 
+> Der Code liegt seit Welle 42 in obsidian-kit: geändert wird dort in `src/apps/local-image-generator/`, die Fachtests liegen in `tests/apps/local-image-generator/`. Die Pfade unter `src/vendor/kit-app/local-image-generator/` zeigen die vendorte Kopie in diesem Repo (nie von Hand ändern, neu vendoren mit `sh tools/sync-kit.sh`).
+
 Gotchas zum Sidebar-Hub, zum Settings-Tab und zu `styles.css` (Sichtbarkeit je Backend, Reihenfolge im Stylesheet).
+
+- **`styles.css` wird erzeugt, nie von Hand geändert.** Die Regeln stehen als Konstanten in obsidian-kit `src/apps/local-image-generator/styles.ts` oder in den Kit-Bausteinen; `npm run styles` (`scripts/build-styles.mjs`) setzt sie in fester Reihenfolge zusammen, `LOCAL_IMAGE_GENERATOR_HIDDEN_CSS` zuletzt. `tests/wiring.test.ts` vergleicht die Datei mit der erzeugten Fassung.
 
 - **`settingBodyHost(setting)` leert die ganze Zeile** — Name, Beschreibung und jedes vorher angehängte Steuerelement. Zuerst den Container holen, Felder danach in einer eigenen `new Setting(host)`. So stand das Workflow-Ordner-Feld von 0.23.0 bis 0.24.0 nie im Tab, und kein Smoke-Punkt sah es, weil alle den Ordner über die Einstellung setzten (heute Punkt 59).
 - **Kit-Hub: `setTab(aktueller Tab)` ist ein No-op — kein `onShow()`, kein Re-Render.** Der Guard (`if (id === navState) return`) kam mit dem Vendoring von `buildHubInto` (Kit 0.27.0) und ist richtig; er heisst aber, dass ein Klick auf den bereits aktiven Reiter das Panel NICHT auffrischt. Wer ein sichtbares Panel neu zeichnen will, nimmt `refreshActive()` (oder den Host-Pfad `view.refresh()`), nicht einen zweiten Klick. Der aktive Reiter ueberlebt im Workspace-State — was im GUI-Smoke am 2026-08-21 einen flaky Pruefpunkt erzeugte (Punkt 10 mass die Historie VOR dem Lauf, weil sein Tab-Klick ins Leere lief; `docs/SMOKE.md` § 2026-08-21).

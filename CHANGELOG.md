@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- The plugin code now lives in obsidian-kit as the app `local-image-generator` and is vendored into this repository; the plugin itself only mounts it and supplies the asset manifest of the built-in engine. Settings, commands, command-line actions and the plugin API v1 are unchanged. `styles.css` is generated from the app and the Kit blocks; compared with 0.25.0 it carries four additional rules of the newer segmented-control block (switches inside a settings row, on phones and in narrow containers).
+- Kit pins move to obsidian-kit 0.127.0 and code-kit 0.106.0.
+
 ### Added
 
 - **Commands at the Obsidian command line.** `local-image-generator:status`, `:history`, `:workflows` and `:check-server`. All of them only read: no command generates an image, downloads or loads a model, or writes to the vault. `check-server` takes at most 240 seconds, also with the LLM Endpoint Manager in front, and names the reason when the manager yields no usable address. See *Command line* in the README.
