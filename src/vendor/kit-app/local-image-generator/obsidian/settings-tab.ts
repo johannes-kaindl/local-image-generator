@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/local-image-generator/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.131.0, src/apps/local-image-generator/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Settings (UI-STANDARD §5): Server, Ausgabe, Presets, plus ein einmaliger Legacy-Cache-
 // Aufräumer für Bestandsinstallationen.
 //

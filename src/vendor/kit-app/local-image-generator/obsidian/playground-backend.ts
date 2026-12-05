@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/local-image-generator/obsidian/playground-backend.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.131.0, src/apps/local-image-generator/obsidian/playground-backend.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Viertes Backend: Image Playground
 // per Apple-Kurzbefehl — mobil das EINZIGE Backend, das ist das Kernversprechen der Welle 13.
 // Implementiert dasselbe ImageBackend wie A1111Client/ComfyClient/LocalEngineBackend — main.ts

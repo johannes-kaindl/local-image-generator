@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/local-image-generator/obsidian/generate-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.131.0, src/apps/local-image-generator/obsidian/generate-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Das Generate-Panel des Hubs (UI-STANDARD §1/§4, Mount-once: Prompt/Preview überleben
 // Refreshes). Kennt weder Plugin noch Engine — nur den schmalen ViewHost.
 import { setIcon, setTooltip } from "obsidian";

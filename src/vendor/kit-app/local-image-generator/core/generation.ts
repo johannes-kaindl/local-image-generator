@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/local-image-generator/core/generation.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.131.0, src/apps/local-image-generator/core/generation.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Generations-Grenzen — ersetzen den frueheren Modell-Katalog (models.ts ist entfallen):
 // der Server hält die Modelle, das Plugin bietet generische, ehrliche Regler.
 import { modelById, type BuiltinModelId } from "./model-manifest";

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/local-image-generator/core/model-manifest.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.131.0, src/apps/local-image-generator/core/model-manifest.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Katalog der eingebauten Modelle — die redaktionelle Seite (Kennung, Lizenz,
 // Attribution, Regler-Bereich) steht hier; Pfade, Größen und SHA-256 kommen aus dem Manifest, das der Build des
 // Plugins erzeugt (dort `scripts/build-assets.mjs`) und das `mountLocalImageGenerator` hier einsetzt

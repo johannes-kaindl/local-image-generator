@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/local-image-generator/core/comfy/library.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.131.0, src/apps/local-image-generator/core/comfy/library.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Workflow-Bibliothek: die Workflows eines Vault-Ordners samt Rolle. Pure — der Wirt (main.ts) liest den Ordner und
 // übergibt Pfad und Inhalt; hier wird nur geurteilt, damit Ordnerzustände ohne Vault testbar bleiben.
 //

@@ -14,6 +14,7 @@ const SOURCES = [
   [APP, "LOCAL_IMAGE_GENERATOR_PANEL_CSS"],
   [`${KIT}/crop-modal.ts`, "CROP_MODAL_CSS"],
   [`${KIT}/segmented-control.ts`, "SEGMENTED_CONTROL_CSS"],
+  [`${KIT}/setting-body-host.ts`, "SETTING_BODY_HOST_CSS"],
   [APP, "LOCAL_IMAGE_GENERATOR_COMFY_CSS"],
   [`${KIT}/status-indicator.ts`, "STATUS_INDICATOR_CSS"],
   [`${KIT}/model-row.ts`, "MODEL_ROW_CSS"],

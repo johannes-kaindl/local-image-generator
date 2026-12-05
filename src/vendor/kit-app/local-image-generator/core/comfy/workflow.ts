@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/local-image-generator/core/comfy/workflow.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.131.0, src/apps/local-image-generator/core/comfy/workflow.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // uebernommen aus yijing-oracle/src/core/comfy/workflow.ts, 2026-09-06
 // ComfyUI-Workflow im API-Format lesen und patchen. Pure (kein obsidian-Import).
 //
