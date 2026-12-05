@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.26.0] — 2026-12-05
+
 ### Added
 
 - **Commands at the Obsidian command line.** `local-image-generator:status`, `:history`, `:workflows` and `:check-server`. All of them only read: no command generates an image, downloads or loads a model, or writes to the vault. `check-server` takes at most 240 seconds, also with the LLM Endpoint Manager in front, and names the reason when the manager yields no usable address. See *Command line* in the README.
