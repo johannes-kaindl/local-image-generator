@@ -262,6 +262,10 @@ Der Reroll-Lauf (Punkt 11) wird bewusst ausgewartet, bevor die Historie zurückg
 
 <!-- Neueste zuerst. CORE-TEST-02 verlangt den festgehaltenen Lauf als Nachweis. -->
 
+### 2026-12-05 · Welle 42 (Umzug nach `main` gemergt, obsidian-kit 0.131.0 / code-kit 0.109.0) · Obsidian 1.15.1 · beide Mocks · **43 grün · 0 rot · 16 übersprungen · 1 nichts gemessen** (60 Punkte)
+
+Zweitinstanz auf Port 9961 über `messlauf.sh`, A1111-Mock auf 7861, ComfyUI-Mock auf 9962, eigener Staging-Ordner: Vault aus `npm run shots -- --setup`, danach die `data.json` des regulären Staging-Vaults hineinkopiert (ohne sie bricht der Treiber mit „Kein Server-Endpunkt in den Plugin-Settings“ ab). Nichts gemessen: 51 (braucht Draw Things), der Treiber endet deshalb mit Exit 1. Übersprungen: die 16 Punkte der eingebauten Engine (kein `--builtin`). Build im Vault byte-gleich dem Repo-Stand. Die Regeln der erzeugten `styles.css` sind gegen die in 0.26.0 veröffentlichte gleich (128, gleiche Reihenfolge). Bilder nicht neu aufgenommen. Dies ist die Bezugsgröße für diesen Pin.
+
 ### 2026-12-05 · Welle 42 (Code als Kit-App vendort, reiner Umzug) · Obsidian 1.15.1 · beide Mocks · Basis und Umzugsstand je **43 grün · 0 rot · 16 übersprungen · 1 nichts gemessen** (60 Punkte)
 
 Beide Läufe nacheinander unter gleichen Bedingungen: Basis `7027b1c` und Umzugsstand `fa3819f`, Zweitinstanz auf Port 9804, A1111-Mock auf 7861, ComfyUI-Mock auf 9805, über `messlauf.sh`. Status je Prüfpunkt namentlich gleich (60 von 60). Nichts gemessen: 51 (braucht einen echten Draw Things); die Modell-Punkte der eingebauten Engine zählen zu den übersprungenen (kein `--builtin`). Bilder von Panel und Einstellungsseite, hell und dunkel: Einstellungsseite pixelgleich, im Panel weicht allein der zufällige Seed ab. Der Treiber verlangt den Vault-Namen `local-image-generator`, auch mit `--vault`: eine eigene Vault-Kopie neben dem Staging-Vault gleichen Namens liegt deshalb in einem Unterordner (`VAULT=<ordner>/local-image-generator`).
