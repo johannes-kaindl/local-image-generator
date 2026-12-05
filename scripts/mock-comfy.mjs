@@ -2,7 +2,7 @@
 // aber eine EIGENE Datei — s. AGENTS.md: mock-a1111.mjs hat seit 2026-09-02 einen fremden
 // Konsumenten (epub-exporter), diese Datei hat keinen und darf frei geformt werden).
 //
-// Kennt die vier Endpunkte, die ComfyClient (src/core/comfy/client.ts) nutzt:
+// Kennt die vier Endpunkte, die ComfyClient (Kit-App, `vendor/kit-app/local-image-generator/core/comfy/client.ts`) nutzt:
 //   GET  /system_stats     -> 200 { system: {} }                      (Verbindungstest)
 //   POST /prompt           -> { prompt_id: "p1" }                     (Workflow einreichen)
 //   GET  /history/p1       -> beim ERSTEN Aufruf NACH einem /prompt {} (noch am Rechnen),

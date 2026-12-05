@@ -1,3 +1,6 @@
+/* Erzeugt von scripts/build-styles.mjs aus den vendorten CSS-Konstanten — nicht hier ändern, die Quelle liegt in obsidian-kit. Nur Theme-Variablen (UI-STANDARD §3). */
+
+/* ── LOCAL_IMAGE_GENERATOR_CSS (src/vendor/kit-app/local-image-generator/styles.ts) ── */
 /* local-image-generator — Präfix: lig- · nur Obsidian-Theme-Variablen (UI-STANDARD §3) */
 .lig-panel { padding: var(--size-4-4); background: var(--background-primary); display: flex; flex-direction: column; gap: var(--size-4-3); }
 .lig-row { display: flex; align-items: center; gap: var(--size-4-2); flex-wrap: wrap; }
@@ -10,8 +13,8 @@
 .lig-seed { width: 8em; }
 /* Reglerzeile als Raster (drei Spalten: Beschriftung · Regler · Wert). Vorher war sie EINE Flex-Zeile mit Umbruch: Beschriftung, Regler und Wert waren je ein
    eigenes Flex-Kind, und in einem schmalen Panel (300 px) brach die Zeile hinter dem Wert um, die naechste Beschriftung landete am Zeilenende, eine Zeile
-   versetzt zum eigenen Regler. Die Gruppen werden immer zusammen versteckt (`is-hidden` setzt `display: none` und nimmt sie aus dem Raster), jede Gruppe
-   fuellt also genau eine Rasterzeile. Hier darf KEIN `display` auf einem Kind stehen: `.is-hidden` (ganz unten) muesste sonst dagegen gewinnen. */
+   versetzt zum eigenen Regler. Die Gruppen werden immer zusammen versteckt (is-hidden setzt display: none und nimmt sie aus dem Raster), jede Gruppe
+   fuellt also genau eine Rasterzeile. Hier darf KEIN display auf einem Kind stehen: .is-hidden (ganz unten) muesste sonst dagegen gewinnen. */
 .lig-controls { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
 .lig-controls .lig-size-slot,
 .lig-controls .lig-generate { grid-column: 1 / -1; }
@@ -35,7 +38,7 @@
 .lig-status-icon.is-checking svg { animation: lig-spin 1.5s linear infinite; }
 @keyframes lig-spin { to { transform: rotate(360deg); } }
 
-/* vendored aus obsidian-kit HUB_CSS (das Kit injiziert bewusst kein CSS selbst) */
+/* ── HUB_CSS (src/vendor/kit-obsidian/hub.ts) ── */
 /* Hub-Tab-Leiste (obsidian-kit: buildHubInto). Die vier nummerierten Zutaten gehören
    zusammen — jede einzeln ist wirkungslos, s. Modulkopf von src/obsidian/hub.ts. */
 .okit-hub-root { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
@@ -114,6 +117,8 @@ button.okit-hub-more.is-hidden { display: none; }
 .okit-hub-content { flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden; }
 .okit-hub-panel { height: 100%; overflow: auto; }
 .okit-hub-panel.is-hidden { display: none; }
+
+/* ── LOCAL_IMAGE_GENERATOR_PANEL_CSS (src/vendor/kit-app/local-image-generator/styles.ts) ── */
 /* Vorlagen-Zeile (img2img, 0.8). Steht bewusst VOR .is-hidden: die Aus-Schaltung traegt nur
    eine Klasse und verloere gegen jede spaetere Ein-Klassen-Regel, die display setzt. */
 .lig-init-row {
@@ -138,7 +143,6 @@ button.okit-hub-more.is-hidden { display: none; }
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
 }
-
 
 .lig-chips { gap: var(--size-4-1); }
 .lig-chip { padding: var(--size-2-1) var(--size-4-2); border-radius: var(--radius-l); font-size: var(--font-ui-smaller); background: var(--background-modifier-hover); color: var(--text-muted); border: 1px solid transparent; cursor: pointer; }
@@ -184,13 +188,11 @@ button.okit-hub-more.is-hidden { display: none; }
 .lig-hist-empty { padding: 16px 9px; color: var(--text-muted); }
 
 /* Modell-Dropdown im Panel (Task 12, Spec 0.9 §6.2) — nur sichtbar mit showModelPicker UND
-   mehr als einem geladenen Modell (vm.controls.modelPicker). Muss ÜBER `.is-hidden` stehen,
+   mehr als einem geladenen Modell (vm.controls.modelPicker). Muss ÜBER .is-hidden stehen,
    sonst gewinnt diese Regel gegen die Aus-Schaltung (s. u.). */
 .lig-model-pick { flex: 0 0 auto; }
 
-
-/* Ausschnitt-Wahl der Vorlage (CropModal aus obsidian-kit 0.69.1): `CROP_MODAL_CSS` unveraendert aus `vendor/kit-obsidian/crop-modal.ts`,
-   das Kit injiziert kein CSS. Neu kopieren, wenn der Pin steigt. */
+/* ── CROP_MODAL_CSS (src/vendor/kit-obsidian/crop-modal.ts) ── */
 .okit-crop-stage { position: relative; display: inline-block; max-width: 100%; overflow: hidden; line-height: 0; user-select: none; touch-action: none; }
 .okit-crop-img { display: block; max-width: 100%; max-height: 60vh; }
 /* Der Rahmen dunkelt das Bild AUSSERHALB ab (Form), der Rand und der Griff folgen dem Akzent des Themes. Die Abdunklung ist eine eigene Variable
@@ -213,7 +215,7 @@ button.okit-hub-more.is-hidden { display: none; }
 .okit-crop-handle:focus-visible { outline: 2px solid var(--background-primary); outline-offset: -4px; }
 .okit-crop-info { color: var(--text-muted); font-size: var(--font-ui-small); margin-top: var(--size-4-2); }
 
-/* Segment-Schalter im ComfyUI-Modus (Erzeugen | Bearbeiten | Hochskalieren): `SEGMENTED_CONTROL_CSS` unveraendert aus `vendor/kit-obsidian/segmented-control.ts`, das Kit injiziert kein CSS. Neu kopieren, wenn der Pin steigt. */
+/* ── SEGMENTED_CONTROL_CSS (src/vendor/kit-obsidian/segmented-control.ts) ── */
 .okit-segmented {
   display: inline-flex; flex-wrap: nowrap; align-items: stretch;
   border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s);
@@ -240,14 +242,31 @@ button.okit-hub-more.is-hidden { display: none; }
   min-width: calc(var(--size-4-10) + var(--size-4-1));
   padding-inline: var(--size-4-3);
 }
+/* Obsidian zieht die Knöpfe einer Einstellungszeile am Telefon (.is-phone .modal) und in einem Behälter bis 400 px (Containerabfrage, auch am Desktop) auf volle Breite. Im Schalter mit overflow hidden lag damit der zweite Knopf außerhalb des Rahmens. Fünf Klassenteile gewinnen gegen beide Obsidian-Regeln (je vier). */
+.setting-item .setting-item-control .okit-segmented[role="radiogroup"] button.okit-segmented-btn { width: auto; max-width: none; }
+/* Reicht in der gestapelten Zeile die Breite nicht, bricht der Schalter in weitere Reihen um: jede Beschriftung bleibt ganz, nur eine, die allein nicht in die Zeile passt, bricht an Wortgrenzen. Die breite Zeile am Desktop bleibt unberührt. Die Trennlinien liegen oben und vorn an jedem Knopf; die am Rand liegenden schneidet der Rahmen ab. */
+.is-phone .modal .setting-item .setting-item-control .okit-segmented[role="radiogroup"] { flex-wrap: wrap; max-width: 100%; }
+.is-phone .modal .setting-item .setting-item-control .okit-segmented[role="radiogroup"] button.okit-segmented-btn {
+  flex: 1 1 auto; height: auto; white-space: normal; overflow-wrap: break-word; line-height: var(--line-height-tight); text-align: center;
+  border-block-start: 1px solid var(--background-modifier-border); border-inline-start: 1px solid var(--background-modifier-border); margin-block-start: -1px; margin-inline-start: -1px;
+}
+@container (max-width: 400px) {
+  .setting-item .setting-item-control .okit-segmented[role="radiogroup"] { flex-wrap: wrap; max-width: 100%; }
+  .setting-item .setting-item-control .okit-segmented[role="radiogroup"] button.okit-segmented-btn {
+    flex: 1 1 auto; height: auto; white-space: normal; overflow-wrap: break-word; line-height: var(--line-height-tight); text-align: center;
+    border-block-start: 1px solid var(--background-modifier-border); border-inline-start: 1px solid var(--background-modifier-border); margin-block-start: -1px; margin-inline-start: -1px;
+  }
+  body:not(.is-mobile) .setting-item .setting-item-control .okit-segmented[role="radiogroup"] button.okit-segmented-btn { min-height: var(--input-height); }
+}
 
+/* ── LOCAL_IMAGE_GENERATOR_COMFY_CSS (src/vendor/kit-app/local-image-generator/styles.ts) ── */
 /* ComfyUI: Aufgaben-Schalter und Workflow-Wahl ueber dem Prompt, Dateiliste in den Einstellungen. */
 .lig-comfy-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-4-2); }
 .lig-comfy-workflow { flex: 1 1 10em; min-width: 0; }
 .lig-workflow-list { margin: var(--size-2-2) 0 0; padding-inline-start: var(--size-4-5); font-size: var(--font-ui-small); }
 .lig-workflow-role { color: var(--text-muted); }
 
-/* Modellzeile der eingebauten Engine (Einstellungen): `MODEL_ROW_CSS` und `STATUS_INDICATOR_CSS` unveraendert aus `vendor/kit-obsidian/`, das Kit injiziert kein CSS. Neu kopieren, wenn der Pin steigt. */
+/* ── STATUS_INDICATOR_CSS (src/vendor/kit-obsidian/status-indicator.ts) ── */
 .okit-status { display: flex; gap: var(--size-2-2); align-items: center; font-size: var(--font-ui-small); color: var(--text-muted); }
 .okit-status-icon { display: inline-flex; align-items: center; }
 .okit-status-icon svg { width: 14px; height: 14px; }
@@ -257,6 +276,8 @@ button.okit-hub-more.is-hidden { display: none; }
 .okit-status.is-checking .okit-status-icon svg { animation: okit-status-spin 1.2s linear infinite; }
 @keyframes okit-status-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .okit-status.is-checking .okit-status-icon svg { animation: none; } }
+
+/* ── MODEL_ROW_CSS (src/vendor/kit-obsidian/model-row.ts) ── */
 .okit-model-row .setting-item-control { flex-wrap: wrap; justify-content: flex-end; gap: var(--size-4-2); }
 .okit-model-row-info { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-4-2); min-width: 0; }
 .okit-model-row-detail { font-size: var(--font-ui-small); color: var(--text-muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -266,17 +287,18 @@ button.okit-hub-more.is-hidden { display: none; }
 .is-mobile .okit-model-row.setting-item .setting-item-info { flex: 1 1 100%; }
 .is-mobile .okit-model-row.setting-item .setting-item-control { flex: 1 1 100%; }
 
+/* ── LOCAL_IMAGE_GENERATOR_HIDDEN_CSS (src/vendor/kit-app/local-image-generator/styles.ts) ── */
 /* ── Zuletzt, und das ist der Punkt ──────────────────────────────────────────
-   `.is-hidden` ist die Aus-Schaltung fuer jede Zeile, die ein Backend nicht kann
+   .is-hidden ist die Aus-Schaltung fuer jede Zeile, die ein Backend nicht kann
    (Negativ-Prompt, CFG, Groesse — die Keine-Attrappen-Linie). Sie traegt nur eine
-   Klasse, kollidiert also mit jeder anderen Ein-Klassen-Regel, die `display` setzt,
+   Klasse, kollidiert also mit jeder anderen Ein-Klassen-Regel, die display setzt,
    und bei gleicher Spezifitaet gewinnt die spaetere im Stylesheet.
 
-   Genau das war passiert: `.lig-prompt-row { display: flex }` steht seit `2914aba`
-   (Prompt-Historie) weiter unten als das damalige `.is-hidden` — die Negativ-Zeile
+   Genau das war passiert: .lig-prompt-row { display: flex } steht seit 2914aba
+   (Prompt-Historie) weiter unten als das damalige .is-hidden — die Negativ-Zeile
    blieb im builtin-Modus sichtbar, obwohl das Panel sie korrekt als versteckt
    markierte. CFG und Groesse funktionierten, weil deren Elemente keine eigene
-   `display`-Regel haben; der Fehler traf also genau eine Zeile und sah nach einer
+   display-Regel haben; der Fehler traf also genau eine Zeile und sah nach einer
    Design-Entscheidung aus. Gefunden hat ihn am 2026-08-21 ein README-Screenshot,
    nicht ein Test.
 

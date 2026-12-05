@@ -15,12 +15,12 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { libraryFrom, activeEntry } from "../src/core/comfy/library";
-import { ComfyClient, type ComfyTransport } from "../src/core/comfy/client";
-import { workflowProblemText } from "../src/core/viewmodel";
-import { registerI18n } from "../src/i18n/strings";
+import { libraryFrom, activeEntry } from "../src/vendor/kit-app/local-image-generator/core/comfy/library";
+import { ComfyClient, type ComfyTransport } from "../src/vendor/kit-app/local-image-generator/core/comfy/client";
+import { workflowProblemText } from "../src/vendor/kit-app/local-image-generator/core/viewmodel";
+import { registerI18n } from "../src/vendor/kit-app/local-image-generator/strings";
 import { setLang } from "../src/vendor/kit/i18n";
-import { DEFAULT_SETTINGS, migrateSettings } from "../src/core/settings";
+import { DEFAULT_SETTINGS, migrateSettings } from "../src/vendor/kit-app/local-image-generator/core/settings";
 import { mergeSettings } from "../src/vendor/kit/settings";
 
 const PLUGIN_ID = "local-image-generator";

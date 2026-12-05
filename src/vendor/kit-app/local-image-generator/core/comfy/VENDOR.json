@@ -1,0 +1,7 @@
+{
+  "source": "obsidian-kit",
+  "version": "0.127.0",
+  "sha": "5168602",
+  "vendored": "client.ts, library.ts, progress.ts, workflow.ts",
+  "license": "AGPL-3.0-or-later"
+}

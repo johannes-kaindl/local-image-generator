@@ -39,7 +39,7 @@ export default [
     //   ersetzt, setDynamicTooltip() durch displayFormat + Namens-Suffix. Uebrig bleibt die
     //   display()-DEKLARATION, die die Regel nicht anmahnt (kein Aufruf) — belegt an
     //   vault-rag und 3d-codeblocks, die denselben Fallback ohne diesen Override fahren.
-    files: ["src/obsidian/settings-tab.ts"],
+    files: ["src/vendor/kit-app/local-image-generator/obsidian/settings-tab.ts"],
     rules: {
       "obsidianmd/ui/sentence-case": "off",
     },

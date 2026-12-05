@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.116.0"
+      "ref": "5168602f"
     },
     "code-kit": {
-      "ref": "0.97.0"
+      "ref": "0.106.0"
     }
   },
   "targets": [
@@ -16,10 +16,7 @@
         "asset-bytes",
         "chat-archive",
         "chat-history",
-        {
-          "name": "cli-contract",
-          "ref": "0.103.0"
-        },
+        "cli-contract",
         "crop",
         "data-url",
         "debounce",
@@ -35,10 +32,7 @@
         "folder-scope",
         "format-bytes",
         "i18n",
-        {
-          "name": "is-record",
-          "ref": "0.103.0"
-        },
+        "is-record",
         "local-stamp",
         "loopback",
         "model-choice",
@@ -112,10 +106,7 @@
       "source": "obsidian-kit",
       "from": "src/obsidian",
       "modules": [
-        {
-          "name": "cli-actions",
-          "ref": "0.121.0"
-        },
+        "cli-actions",
         "clock",
         "confirm",
         "create-note",
@@ -165,10 +156,174 @@
       "from": "src/testing",
       "modules": [
         "kit-css",
-        {
-          "name": "obsidian-mock",
-          "ref": "0.121.0"
-        }
+        "obsidian-mock"
+      ]
+    },
+    {
+      "dir": "src/vendor/kit-app/local-image-generator",
+      "source": "obsidian-kit",
+      "from": "src/apps/local-image-generator",
+      "modules": [
+        "index",
+        "strings",
+        "styles"
+      ],
+      "rewrite": [
+        [
+          "../../obsidian/",
+          "../../kit-obsidian/"
+        ],
+        [
+          "../../pure/",
+          "../../kit/"
+        ],
+        [
+          "../../vendor/code-kit/pure/",
+          "../../kit/"
+        ],
+        [
+          "../../vendor/code-kit/web/",
+          "../../kit/"
+        ]
+      ]
+    },
+    {
+      "dir": "src/vendor/kit-app/local-image-generator/core",
+      "source": "obsidian-kit",
+      "from": "src/apps/local-image-generator/core",
+      "modules": [
+        "engine",
+        "engine-errors",
+        "engine-sdxl",
+        "filename",
+        "generation",
+        "history",
+        "model-manifest",
+        "note",
+        "params",
+        "plugin-api",
+        "presets",
+        "resolve-endpoint",
+        "settings",
+        "txt2img",
+        "viewmodel"
+      ],
+      "rewrite": [
+        [
+          "../../../obsidian/",
+          "../../../kit-obsidian/"
+        ],
+        [
+          "../../../pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../vendor/code-kit/pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../vendor/code-kit/web/",
+          "../../../kit/"
+        ]
+      ]
+    },
+    {
+      "dir": "src/vendor/kit-app/local-image-generator/core/comfy",
+      "source": "obsidian-kit",
+      "from": "src/apps/local-image-generator/core/comfy",
+      "modules": [
+        "client",
+        "library",
+        "progress",
+        "workflow"
+      ],
+      "rewrite": [
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../vendor/code-kit/web/",
+          "../../../../kit/"
+        ]
+      ]
+    },
+    {
+      "dir": "src/vendor/kit-app/local-image-generator/core/pipeline",
+      "source": "obsidian-kit",
+      "from": "src/apps/local-image-generator/core/pipeline",
+      "modules": [
+        "f16",
+        "image",
+        "prng",
+        "scheduler",
+        "tokenizer"
+      ],
+      "rewrite": [
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../vendor/code-kit/web/",
+          "../../../../kit/"
+        ]
+      ]
+    },
+    {
+      "dir": "src/vendor/kit-app/local-image-generator/obsidian",
+      "source": "obsidian-kit",
+      "from": "src/apps/local-image-generator/obsidian",
+      "modules": [
+        "app",
+        "cli",
+        "generate-panel",
+        "history-panel",
+        "http",
+        "hub",
+        "legacy-cache",
+        "local-engine",
+        "model-store",
+        "ort-host",
+        "playground-backend",
+        "png",
+        "preset-editor",
+        "settings-tab",
+        "view"
+      ],
+      "rewrite": [
+        [
+          "../../../obsidian/",
+          "../../../kit-obsidian/"
+        ],
+        [
+          "../../../pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../vendor/code-kit/pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../vendor/code-kit/web/",
+          "../../../kit/"
+        ]
       ]
     }
   ]

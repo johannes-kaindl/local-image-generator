@@ -85,13 +85,17 @@ import { warteBis } from "../../tools/obsidian-cdp/warten.js";
 // Vault nachweislich nicht der gebaute Repo-Stand ist, und WARNT nur, wo er nichts in der Hand
 // hat (fehlender Vergleichsstand) — eine fehlende Umgebung ist kein Befund (CORE-TEST-02 g).
 import { buildHerkunft, requireEigenerBuild } from "../../tools/obsidian-cdp/vault.js";
-import { DENOISING, SIZES, STEPS } from "../src/core/generation";
-import { BUILTIN_MODELS, DEFAULT_BUILTIN_MODEL_ID, RUNTIME_WASM, assetsFor, cacheKey, filesFor, type BuiltinModelId } from "../src/core/model-manifest";
+import { DENOISING, SIZES, STEPS } from "../src/vendor/kit-app/local-image-generator/core/generation";
+import { BUILTIN_MODELS, DEFAULT_BUILTIN_MODEL_ID, RUNTIME_WASM, assetsFor, cacheKey, filesFor, setEngineAssets, type BuiltinModelId } from "../src/vendor/kit-app/local-image-generator/core/model-manifest";
 import { sumBytes } from "../src/vendor/kit/asset-bytes";
-import { IMAGE_GENERATION_API_VERSION } from "../src/core/plugin-api";
-import { formatBytes } from "../src/core/viewmodel";
-import { registerI18n } from "../src/i18n/strings";
+import { IMAGE_GENERATION_API_VERSION } from "../src/vendor/kit-app/local-image-generator/core/plugin-api";
+import { formatBytes } from "../src/vendor/kit-app/local-image-generator/core/viewmodel";
+import { registerI18n } from "../src/vendor/kit-app/local-image-generator/strings";
+import { GENERATED_ASSETS, ORT_VERSION } from "../src/core/engine-manifest.generated";
 import { pickLang, setLang, t } from "../src/vendor/kit/i18n";
+
+// Der Katalog der eingebauten Modelle kommt wie im Plugin aus dem erzeugten Manifest (`npm run assets`).
+setEngineAssets({ ortVersion: ORT_VERSION, ...GENERATED_ASSETS });
 
 const PLUGIN_ID = "local-image-generator";
 /** Name von Punkt 18d — an vier Stellen gebraucht (Messung + drei Auslass-Pfade). Eine

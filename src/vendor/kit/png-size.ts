@@ -1,4 +1,4 @@
-// vendored from code-kit@0.97.0, src/ts/pure/png-size.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.106.0, src/ts/pure/png-size.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Origin: first use local-image-generator (the size of a ComfyUI result goes into the result note as measured, not as
 // requested — an edit workflow resizes to about one megapixel, an upscaler multiplies by four; 2026-11-22). No PNG
 // header reader existed in code-kit, obsidian-kit or the plugins (searched 2026-11-22).

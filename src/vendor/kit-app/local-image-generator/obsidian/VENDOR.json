@@ -1,0 +1,7 @@
+{
+  "source": "obsidian-kit",
+  "version": "0.127.0",
+  "sha": "5168602",
+  "vendored": "app.ts, cli.ts, generate-panel.ts, history-panel.ts, http.ts, hub.ts, legacy-cache.ts, local-engine.ts, model-store.ts, ort-host.ts, playground-backend.ts, png.ts, preset-editor.ts, settings-tab.ts, view.ts",
+  "license": "AGPL-3.0-or-later"
+}
