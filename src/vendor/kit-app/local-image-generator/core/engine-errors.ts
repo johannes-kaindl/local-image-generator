@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/local-image-generator/core/engine-errors.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/local-image-generator/core/engine-errors.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Spec-Luecke §8 Punkt 1: "Session-Aufbau scheitert an knappem Speicher" bekommt einen lesbaren
 // Zustand in der Statuszeile statt eines rohen Fehlertexts. Kein Ewig-Spinner entsteht dafuer
 // bereits generisch (jeder Wurf aus `createOrtSession`/`loadPart` landet im `catch` von

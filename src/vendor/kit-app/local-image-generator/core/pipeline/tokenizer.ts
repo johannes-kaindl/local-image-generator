@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/local-image-generator/core/pipeline/tokenizer.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/local-image-generator/core/pipeline/tokenizer.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // zurueckgeholt aus local-image-generator@0.4.4, 2026-08-19
 // CLIP-BPE-Tokenizer — Algorithmus wie openai/CLIP simple_tokenizer:
 // bytes_to_unicode (GPT-2-Tabelle), Wort-Regex, BPE-Merges nach Rang, "</w>"-Wortende.

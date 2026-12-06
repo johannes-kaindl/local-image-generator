@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/local-image-generator/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/local-image-generator/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Local Image Generator als App im Kit (Welle 42): Bilder aus einem Prompt über vier austauschbare Backends (eingebaute Engine mit onnxruntime-web/webgpu, A1111-kompatibler Server, ComfyUI-Workflows, Image Playground), Sidebar-Hub mit Generate und Verlauf,
  *  Einstellungs-Tab, Obsidian-CLI und die Anbieter-API (`apiVersion` 1, Kit-Vertrag `image-gen-provider`). Das Plugin trägt nur noch Manifest, `main.ts` (`extends Plugin`, ruft `mountLocalImageGenerator` mit dem Manifest, das sein Build erzeugt),
  *  den Asset-Build samt Manifest (`scripts/build-assets.mjs`, Größe + SHA-256 der Modell-Konversionen und der ORT-WASM), die Referenz-Workflows (`comfy/`), `styles.css` (aus den Konstanten in `./styles`, nicht aus diesem Index) und Doku.

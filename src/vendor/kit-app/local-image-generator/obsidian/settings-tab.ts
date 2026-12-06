@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/local-image-generator/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/local-image-generator/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Settings (UI-STANDARD §5): Server, Ausgabe, Presets, plus ein einmaliger Legacy-Cache-
 // Aufräumer für Bestandsinstallationen.
 //
@@ -13,8 +13,8 @@
 import { App, Notice, PluginSettingTab, Setting, type Plugin, type SettingDefinitionItem } from "obsidian";
 import { sumBytes } from "../../../kit/asset-bytes";
 import { STEPS } from "../core/generation";
-import { BUILTIN_MODELS, DEFAULT_ASSET_BASE_URL, filesFor, isBuiltinModelId, modelById,  type AssetFile, type BuiltinModelId } from "../core/model-manifest";
-import { DEFAULT_SETTINGS, SETTINGS_SCHEMA, type EngineChoice, type LigSettings } from "../core/settings";
+import { BUILTIN_MODELS, DEFAULT_ASSET_BASE_URL, filesFor, isBuiltinModelId, modelById,  type AssetFile, type BuiltinModel, type BuiltinModelId } from "../core/model-manifest";
+import { DEFAULT_SETTINGS, SETTINGS_SCHEMA, type EngineChoice, type LigSettings, type StylePreset } from "../core/settings";
 import { formatBytes, workflowProblemText, type EngineState } from "../core/viewmodel";
 import { FolderSuggest } from "../../../kit-obsidian/folder-suggest";
 import { localImageEndpoints, type EndpointRole } from "../core/resolve-endpoint";
@@ -25,8 +25,10 @@ import { settingBodyHost } from "../../../kit-obsidian/setting-body-host";
 import { buildModelRow, type ModelRowHandle, type ModelRowState } from "../../../kit-obsidian/model-row";
 import { buildEndpointSourceSection, findEndpointManager, type EndpointSourceBaseStrings } from "../../../kit-obsidian/endpoint-source";
 import { deleteLegacyCache, hasLegacyCache } from "./legacy-cache";
-import { helpSettingDefinitionFor } from "../../../kit-obsidian/help-setting";
-import { renderPresetEditor } from "./preset-editor";
+import { namedListSettingDefinition } from "../../../kit-obsidian/named-list-settings";
+import { installSettingsOverviewRefresh, settingsOverviewDefinitions, type SettingsArea } from "../../../kit-obsidian/settings-overview";
+import { refreshSettingsTab } from "../../../kit-obsidian/settings_walker";
+import { shortcutNameDefinition } from "../../../kit-obsidian/shortcut-settings";
 import type { LocalImageGeneratorApp } from "./app";
 
 export class LigSettingTab extends PluginSettingTab {
@@ -45,6 +47,7 @@ export class LigSettingTab extends PluginSettingTab {
     private readonly host: LocalImageGeneratorApp,
   ) {
     super(app, owner);
+    installSettingsOverviewRefresh(this, () => this.areas());
     host.onEngineStateChanged = () => {
       if (this.renderedMode === null) return; // Tab nicht offen
       const st = host.getEngineState();
@@ -55,23 +58,32 @@ export class LigSettingTab extends PluginSettingTab {
   }
 
   // ── Die eine Wahrheit ────────────────────────────────────────────────────
-  // Der Generic-Parameter bindet jeden `key` an ein echtes Settings-Feld: ein Tippfehler
-  // bricht den Build, statt zur Laufzeit stumm ins Leere zu greifen (der Host liest den
-  // Wert ausschließlich über getControlValue).
-  getSettingDefinitions(): SettingDefinitionItem<keyof LigSettings>[] {
+  // `areas()` ist die einzige Definition der Zeilen; die Kit-Übersicht baut daraus die Seite. Die Schlüssel sind
+  // nicht mehr an `keyof LigSettings` gebunden (die Übersicht nimmt `SettingDefinitionItem` ohne Typparameter): der Host liest
+  // jeden Wert über `getControlValue`, ein Tippfehler zeigt sich dort als leeres Feld, und `tests/apps/local-image-generator/settings-areas.test.ts` prüft die Schlüssel.
+  getSettingDefinitions(): SettingDefinitionItem[] {
+    // Hilfe-Zeile (UI-STANDARD §8) und die Seite aus den Bereichen: Kit-Übersicht (Einstellungs-Angleichung Runde 2).
+    // Repo-Name = Plugin-ID.
+    this.renderedMode = this.host.settings.engine;
+    return settingsOverviewDefinitions({ help: { repo: "local-image-generator" }, areas: this.areas(), lang: getLang() });
+  }
+
+  /** Die Bereiche zum aktuellen Stand; dieselbe Funktion speist `getSettingDefinitions()` und die Auffrischung nach `setControlValue`. */
+  private areas(): SettingsArea[] {
     const mode = this.host.settings.engine;
     const builtin = mode === "builtin";
-    this.renderedMode = mode;
     // Bedingte Zeilen WEGLASSEN statt `visible: false`: Obsidian 1.13 cacht die Definitionen und
     // wertet Prädikate nicht neu aus — nach einem Moduswechsel zeichnet update()
     // den Tab mit den dann passenden Zeilen neu.
-    const activeModel = modelById(this.host.settings.builtinModel);
+    // Der Katalog füllt sich beim Laden des Plugins (`setEngineAssets`); ein Leser, der die Seite davor aufbaut (Inventur, Test ohne Katalog), bekommt den Schlüssel statt eines Abbruchs.
+    const activeModel: BuiltinModel | undefined = modelById(this.host.settings.builtinModel);
+    const activeId = this.host.settings.builtinModel;
     const modelRow: SettingDefinitionItem<keyof LigSettings> = {
       // Modell-Zeile der eingebauten Engine: Status + Herunterladen/Abbrechen/
       // Entfernen je nach Zustand — mehrere Controls, deshalb ein render-Hatch. Bezieht sich
       // immer auf das GEWAEHLTE Modell (settings.builtinModel), nicht auf den Default.
-      name: t("settings.model.name", activeModel.label, formatBytes(sumBytes(this.modelFiles(activeModel.id)))),
-      desc: t("settings.model.desc", activeModel.attribution, activeModel.license.name),
+      name: t("settings.model.name", activeModel?.label ?? activeId, activeModel ? formatBytes(sumBytes(this.modelFiles(activeModel.id))) : ""),
+      desc: t("settings.model.desc", activeModel?.attribution ?? "", activeModel?.license.name ?? ""),
       render: (setting) => this.renderModel(setting),
     };
     // Modell-Dropdown steht VOR modelRow (Brief Step 3): der Wechsel darunter zeigt sofort
@@ -114,17 +126,18 @@ export class LigSettingTab extends PluginSettingTab {
     // (Auftrag C): stilisierte Ausgaben, keine Fotorealistik, keine Negativ-Prompts/Maße,
     // kein img2img — die Settings-Zeile ist der Ort, an dem ein Nutzer das VOR dem ersten
     // Lauf erfaehrt, nicht erst am Fehlschlag.
-    const playgroundRow: SettingDefinitionItem<keyof LigSettings> = {
-      name: t("settings.playground.name"),
+    // Name des Kurzbefehls: Kit-Zeile (K2, Name ohne Zeitlimit); die Beschreibung bleibt die eigene mit den Grenzen.
+    const playgroundRow: SettingDefinitionItem = shortcutNameDefinition({
+      key: "playgroundShortcutName",
+      defaultName: DEFAULT_SETTINGS.playgroundShortcutName,
       desc: t("settings.playground.desc"),
-      control: { type: "text", key: "playgroundShortcutName", placeholder: DEFAULT_SETTINGS.playgroundShortcutName },
-    };
+      lang: getLang(),
+    });
     return [
-      // Hilfe-Zeile (UI-STANDARD §8): Kit-Texte im Wortlaut, Sprache des Plugins; Repo-Name = Plugin-ID.
-      helpSettingDefinitionFor({ repo: "local-image-generator", lang: getLang() }),
       {
-        type: "group",
-        heading: t("settings.engine.heading"),
+        kind: "fach",
+        name: t("settings.engine.heading"),
+        desc: t("settings.areaEngineDesc"),
         items: [
           {
             name: t("settings.engine.name"),
@@ -145,18 +158,16 @@ export class LigSettingTab extends PluginSettingTab {
               },
             },
           },
-          ...(builtin
-            ? [builtinModelRow, showModelPickerRow, modelRow]
-            : mode === "comfy"
-              ? [serverRow, workflowRow]
-              : mode === "playground"
-                ? [playgroundRow]
-                : [serverRow]),
+          ...(builtin ? [builtinModelRow, showModelPickerRow, modelRow] : []),
         ],
       },
       {
-        type: "group",
-        heading: t("settings.output.heading"),
+        // Endpunkt der Server-Modi und Name des Kurzbefehls im Playground-Modus; die eingebaute Engine hat keine Verbindung.
+        kind: "connection",
+        items: mode === "comfy" || mode === "server" ? [serverRow] : mode === "playground" ? [playgroundRow] : [],
+      },
+      {
+        kind: "storage",
         items: [
           {
             name: t("settings.output.folder"),
@@ -168,6 +179,14 @@ export class LigSettingTab extends PluginSettingTab {
             desc: t("settings.noteFolderDesc"),
             control: { type: "folder", key: "noteFolder" },
           },
+          ...(mode === "comfy" ? [workflowRow] : []),
+        ],
+      },
+      {
+        kind: "fach",
+        name: t("settings.output.heading"),
+        desc: t("settings.areaOutputDesc"),
+        items: [
           {
             name: t("settings.createMode"),
             desc: t("settings.createModeDesc"),
@@ -194,37 +213,55 @@ export class LigSettingTab extends PluginSettingTab {
         ],
       },
       {
-        type: "group",
-        heading: t("settings.presets.heading"),
-        items: [
-          {
-            name: t("settings.presets.heading"),
-            desc: t("settings.presets.desc"),
-            render: (setting) => this.renderPresets(setting),
-          },
-        ],
+        kind: "fach",
+        name: t("settings.presets.heading"),
+        desc: t("settings.areaPresetsDesc"),
+        items: [{ desc: t("settings.presets.desc") } as unknown as SettingDefinitionItem, this.presetList()],
       },
       {
-        type: "group",
-        heading: t("settings.advanced.heading"),
+        kind: "advanced",
         items: [
           {
             name: t("settings.assetBaseUrl.name"),
             desc: t("settings.assetBaseUrl.desc"),
             control: { type: "text", key: "assetBaseUrl", placeholder: DEFAULT_ASSET_BASE_URL },
           },
+          {
+            // Legacy-Cache-Hinweis: Bestandsinstallationen können noch ~2,5 GB alte
+            // SD-Turbo-Gewichte (0.x, In-Process-Engine) im Cache-API-Speicher haben. Der Check
+            // ist asynchron, deshalb entscheidet ein Prädikat über die Sichtbarkeit statt eines
+            // nachträglichen Anhängens ans DOM — ausgewertet in beiden Renderpfaden.
+            name: t("settings.legacy.delete"),
+            visible: () => this.legacyCache === true,
+            render: (setting) => this.renderLegacyCache(setting),
+          },
         ],
       },
-      {
-        // Legacy-Cache-Hinweis: Bestandsinstallationen können noch ~2,5 GB alte
-        // SD-Turbo-Gewichte (0.x, In-Process-Engine) im Cache-API-Speicher haben. Der Check
-        // ist asynchron, deshalb entscheidet ein Prädikat über die Sichtbarkeit statt eines
-        // nachträglichen Anhängens ans DOM — ausgewertet in beiden Renderpfaden.
-        name: t("settings.legacy.delete"),
-        visible: () => this.legacyCache === true,
-        render: (setting) => this.renderLegacyCache(setting),
-      },
     ];
+  }
+
+  /** Die Stil-Chips (K6): eine Zeile je Stil, Bearbeiten im Fenster (Beschriftung und Prompt-Text), Ordnen und Löschen mit Nachfrage. */
+  private presetList(): SettingDefinitionItem {
+    return namedListSettingDefinition<StylePreset>({
+      app: this.app,
+      items: () => this.host.settings.presets,
+      // Immutabel ersetzen: mergeSettings klont Arrays nur flach, die Objekte können noch DEFAULT_PRESETS sein. Scheitert das Speichern, meldet der Baustein den Grund.
+      onChange: async (next) => {
+        this.host.settings.presets = next;
+        await this.host.saveSettings();
+        this.host.refreshViews();
+      },
+      update: () => refreshSettingsTab(this),
+      name: (p) => p.label,
+      summary: (p) => p.suffix,
+      idOf: (p) => p.id,
+      createItem: () => ({ id: crypto.randomUUID(), label: "", suffix: "" }),
+      fields: [
+        { type: "text", key: "label", label: t("settings.presets.label"), required: true },
+        { type: "text", key: "suffix", label: t("settings.presets.suffix"), required: true, wide: true },
+      ],
+      lang: getLang(),
+    });
   }
 
   getControlValue(key: string): unknown {
@@ -449,22 +486,6 @@ export class LigSettingTab extends PluginSettingTab {
         }
       }
     }
-  }
-
-  /** Der Preset-Editor zeichnet je Preset eine eigene Zeile plus einen Hinzufügen-Knopf —
-   *  er braucht deshalb einen Block-Container statt der Zwei-Spalten-Zeile. */
-  private renderPresets(setting: Setting): void {
-    const host = settingBodyHost(setting);
-    host.createEl("p", { text: t("settings.presets.desc"), cls: "setting-item-description" });
-    renderPresetEditor(host, {
-      getPresets: () => this.host.settings.presets,
-      setPresets: async (next) => {
-        this.host.settings.presets = next;
-        await this.host.saveSettings();
-        this.host.refreshViews();
-      },
-      rerender: () => this.update(),
-    });
   }
 
   private renderLegacyCache(setting: Setting): void {

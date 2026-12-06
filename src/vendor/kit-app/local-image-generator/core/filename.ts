@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/local-image-generator/core/filename.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/local-image-generator/core/filename.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { localFileStamp, localIso } from "../../../kit/local-stamp";
 import { baseName, splitFileName } from "../../../kit/rel-path";
 import type { GenParams } from "./viewmodel";

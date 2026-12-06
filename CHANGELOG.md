@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- The settings page is now an overview with sections (Engine, Output, Styles, Storage, Connection, Advanced) and a help line on top. Your saved styles are a list you can add to, edit and remove from. Stored values keep working; no keys change.
 - The plugin code now lives in obsidian-kit as the app `local-image-generator` and is vendored into this repository; the plugin itself only mounts it and supplies the asset manifest of the built-in engine. Settings, commands, command-line actions and the plugin API v1 are unchanged. `styles.css` is generated from the app and the Kit blocks.
 
 ## [0.26.0] — 2026-12-05

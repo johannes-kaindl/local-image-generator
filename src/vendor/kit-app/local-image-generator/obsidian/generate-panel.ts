@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/local-image-generator/obsidian/generate-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/local-image-generator/obsidian/generate-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Das Generate-Panel des Hubs (UI-STANDARD §1/§4, Mount-once: Prompt/Preview überleben
 // Refreshes). Kennt weder Plugin noch Engine — nur den schmalen ViewHost.
 import { setIcon, setTooltip } from "obsidian";
@@ -289,7 +289,7 @@ export class GeneratePanel implements HubPanel<TabId> {
 
   private renderChips(): void {
     // Ein frisch angelegtes, noch nicht befülltes Preset ({label: "", suffix: ""},
-    // preset-editor.ts) bleibt außen vor: ein leeres Label wäre ein unsichtbarer Chip,
+    // früher vom Preset-Editor der Einstellungen) bleibt außen vor: ein leeres Label wäre ein unsichtbarer Chip,
     // ein leerer Suffix ein Chip, der togglePresetInPrompt zufolge nichts tut (Finding 5).
     const presets = this.host.getSettings().presets.filter((p) => p.label !== "" && p.suffix !== "");
     // Signatur deckt id, label und suffix ab: der Klick-Handler und die Aktiv-Prüfung

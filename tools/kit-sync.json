@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.131.0"
+      "ref": "0.136.0"
     },
     "code-kit": {
-      "ref": "0.109.0"
+      "ref": "0.115.0"
     }
   },
   "targets": [
@@ -137,7 +137,12 @@
         "status-indicator",
         "text-socket",
         "vault-folder",
-        "watch-folder"
+        "watch-folder",
+        "named-list-settings",
+        "settings-overview",
+        "shortcut-settings",
+        "prompt-text",
+        "setting-status"
       ],
       "rewrite": [
         [
@@ -303,7 +308,6 @@
         "ort-host",
         "playground-backend",
         "png",
-        "preset-editor",
         "settings-tab",
         "view"
       ],

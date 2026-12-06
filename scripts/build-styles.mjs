@@ -17,6 +17,10 @@ const SOURCES = [
   [`${KIT}/setting-body-host.ts`, "SETTING_BODY_HOST_CSS"],
   [APP, "LOCAL_IMAGE_GENERATOR_COMFY_CSS"],
   [`${KIT}/status-indicator.ts`, "STATUS_INDICATOR_CSS"],
+  [`${KIT}/settings-overview.ts`, "SETTINGS_OVERVIEW_CSS"],
+  [`${KIT}/named-list-settings.ts`, "NAMED_LIST_SETTINGS_CSS"],
+  [`${KIT}/setting-status.ts`, "SETTING_STATUS_CSS"],
+  [`${KIT}/prompt-text.ts`, "PROMPT_TEXT_CSS"],
   [`${KIT}/model-row.ts`, "MODEL_ROW_CSS"],
   [APP, "LOCAL_IMAGE_GENERATOR_HIDDEN_CSS"],
 ];

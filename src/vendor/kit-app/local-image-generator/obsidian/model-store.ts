@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/local-image-generator/obsidian/model-store.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/local-image-generator/obsidian/model-store.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Asset-Ablage über die Cache API: liegt im Electron-Profil AUSSERHALB des Vaults
 // (wird nie gesynct), überlebt Neustarts, Datei-Granularität beim Retry. Deps injizierbar → in Node
 // testbar. Kein obsidian-Import.

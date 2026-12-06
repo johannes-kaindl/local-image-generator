@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/local-image-generator/core/resolve-endpoint.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/local-image-generator/core/resolve-endpoint.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Zwei Rollen an einem LLM Endpoint Manager statt zwei Settings-Felder (Entscheidung
 // Johannes 2026-09-17, Welle 7). Server- und Comfy-Modus fragen unabhängig voneinander nach
 // einem Endpunkt der Capability "image"; ohne installierten Manager bleibt `settings.endpoint`

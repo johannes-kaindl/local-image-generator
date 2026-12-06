@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/local-image-generator/core/pipeline/prng.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/local-image-generator/core/pipeline/prng.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // zurueckgeholt aus local-image-generator@0.4.4, 2026-08-19
 // Geseedeter PRNG (mulberry32) + Box-Muller-Gauß — reproduzierbare Start-Latents
 // und Ancestral-Noise (gleicher Seed+Steps → gleiches Bild).

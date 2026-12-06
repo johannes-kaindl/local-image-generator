@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/local-image-generator/obsidian/history-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/local-image-generator/obsidian/history-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Das History-Panel des Hubs (UI-STANDARD §1/§4). Zwei Ansichten (Recent/Gruppiert),
 // Klick = Rezept laden + Tab-Wechsel, Papierkorb = einzeln löschen, "Clear all" = Reset.
 // Kennt weder Plugin noch Engine — nur den schmalen ViewHost. Re-Render nach Host-Mutation

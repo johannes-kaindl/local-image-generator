@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/local-image-generator/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/local-image-generator/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Plugin-eigene UI-Chrome-Strings (Buttons, Settings, Notices). registerI18n() wird EINMALIG
 // im onload aufgerufen (vor addCommand/addSettingTab/addRibbonIcon/registerView), siehe
 // Vault-Cockpit `_SDD/2026-07-17-i18n-design.md` §2.
@@ -188,7 +188,6 @@ export const LOCAL_IMAGE_GENERATOR_STRINGS_EN: Record<string, string> = {
   "confirm.bigModel.body": "Download {0}. Loading it onto the GPU for the first image briefly needs roughly double that — about 13 GB. On devices with 16 GB of memory that can get tight. Cancel downloads nothing.",
   "confirm.bigModel.bodyPartial": "{0} of {1} are missing and will be downloaded — the rest is already in the cache. Loading the full model onto the GPU for the first image still briefly needs roughly double its size — about 13 GB. On devices with 16 GB of memory that can get tight. Cancel downloads nothing.",
   "confirm.bigModel.cta": "Download",
-  "settings.advanced.heading": "Advanced",
   "settings.assetBaseUrl.name": "Download source",
   "settings.assetBaseUrl.desc": "Base URL of the model files. Default is the plugin's model repository; change it for a mirror or a local server. Only https addresses and local http addresses (127.0.0.1, localhost) are accepted. Downloaded files stay valid regardless of the URL.",
   "settings.assetBaseUrl.rejected": "Download source not accepted: only https or a local http address (127.0.0.1, localhost). The previous value stays.",
@@ -226,7 +225,6 @@ export const LOCAL_IMAGE_GENERATOR_STRINGS_EN: Record<string, string> = {
   // Image Playground (Apple shortcut, Spec Baustein 5): honest about its limits right here,
   // not only in the docs — stylized output only, no negative prompts, no size control, no
   // img2img. Requires iOS/macOS 26+ and Apple Intelligence.
-  "settings.playground.name": "Shortcut name",
   "settings.playground.desc":
     "Exact name of the Apple Shortcut that runs Image Playground (see the setup guide, linked above). Requires iOS/macOS 26+ and Apple Intelligence. Image Playground only produces stylized output (animation, illustration, sketch) — never photorealistic images — and takes no negative prompt, no size, no CFG and no starting image. The generated file goes into your attachment folder, same as the other backends.",
   "status.noShortcut": "No Image Playground shortcut configured",
@@ -242,11 +240,12 @@ export const LOCAL_IMAGE_GENERATOR_STRINGS_EN: Record<string, string> = {
   "notice.legacyHint": "Old in-process model weights found (~2.5 GB). You can delete them in the settings.",
 
   "settings.presets.heading": "Styles",
+  "settings.areaEngineDesc": "Where images are made",
+  "settings.areaOutputDesc": "What the generate button creates",
+  "settings.areaPresetsDesc": "Style chips under the prompt",
   "settings.presets.desc": "Style chips shown under the prompt. Clicking a chip appends its text to the prompt.",
   "settings.presets.label": "Label",
   "settings.presets.suffix": "Prompt text",
-  "settings.presets.add": "Add style",
-  "settings.presets.delete": "Delete style",
 
   "history.empty": "No history yet. Generate an image to start.",
   "history.viewRecent": "Recent",
@@ -435,7 +434,6 @@ export const LOCAL_IMAGE_GENERATOR_STRINGS_DE: Record<string, string> = {
   "confirm.bigModel.body": "{0} herunterladen. Beim ersten Bild braucht das Laden ins GPU-Gedächtnis kurzzeitig etwa das Doppelte — rund 13 GB. Auf Geräten mit 16 GB Arbeitsspeicher kann das knapp werden. Abbrechen lädt nichts.",
   "confirm.bigModel.bodyPartial": "Es fehlen {0} von {1} — der Rest liegt schon im Zwischenspeicher. Beim ersten Bild wird trotzdem das ganze Modell ins GPU-Gedächtnis geladen, kurzzeitig etwa das Doppelte seiner Größe — rund 13 GB. Auf Geräten mit 16 GB Arbeitsspeicher kann das knapp werden. Abbrechen lädt nichts.",
   "confirm.bigModel.cta": "Herunterladen",
-  "settings.advanced.heading": "Erweitert",
   "settings.assetBaseUrl.name": "Download-Quelle",
   "settings.assetBaseUrl.desc": "Basis-URL der Modell-Dateien. Standard ist das Modell-Repository des Plugins; für einen Spiegel oder lokalen Server änderbar. Angenommen werden nur https-Adressen und lokale http-Adressen (127.0.0.1, localhost). Geladene Dateien bleiben unabhängig von der URL gültig.",
   "settings.assetBaseUrl.rejected": "Download-Quelle nicht angenommen: nur https oder eine lokale http-Adresse (127.0.0.1, localhost). Der bisherige Wert bleibt.",
@@ -465,7 +463,6 @@ export const LOCAL_IMAGE_GENERATOR_STRINGS_DE: Record<string, string> = {
   "settings.workflow.empty": "Der Ordner enthält keine .json-Dateien.",
   "settings.workflow.rejected": "nicht benutzbar: {0}",
 
-  "settings.playground.name": "Kurzbefehl-Name",
   "settings.playground.desc":
     "Exakter Name des Apple-Kurzbefehls, der Image Playground ausführt (siehe die verlinkte Einrichtungsanleitung oben). Braucht iOS/macOS 26+ und Apple Intelligence. Image Playground liefert nur stilisierte Ausgaben (Animation, Illustration, Sketch) — nie fotorealistische Bilder — und kennt weder Negativ-Prompt noch Größe, CFG oder ein Ausgangsbild. Die erzeugte Datei landet in deinem Anhang-Ordner, wie bei den anderen Backends.",
   "status.noShortcut": "Kein Image-Playground-Kurzbefehl konfiguriert",
@@ -481,11 +478,12 @@ export const LOCAL_IMAGE_GENERATOR_STRINGS_DE: Record<string, string> = {
   "notice.legacyHint": "Alte In-Process-Modellgewichte gefunden (~2,5 GB). Du kannst sie in den Einstellungen löschen.",
 
   "settings.presets.heading": "Stile",
+  "settings.areaEngineDesc": "Womit Bilder entstehen",
+  "settings.areaOutputDesc": "Was der Erstellen-Knopf anlegt",
+  "settings.areaPresetsDesc": "Stil-Chips unter dem Prompt",
   "settings.presets.desc": "Stil-Chips unter dem Prompt. Ein Klick auf einen Chip hängt dessen Text an den Prompt an.",
   "settings.presets.label": "Beschriftung",
   "settings.presets.suffix": "Prompt-Text",
-  "settings.presets.add": "Stil hinzufügen",
-  "settings.presets.delete": "Stil löschen",
 
   "history.empty": "Noch kein Verlauf. Erstelle ein Bild, um zu starten.",
   "history.viewRecent": "Zuletzt",

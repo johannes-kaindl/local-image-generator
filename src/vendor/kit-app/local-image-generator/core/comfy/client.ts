@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/local-image-generator/core/comfy/client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/local-image-generator/core/comfy/client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // uebernommen aus yijing-oracle/src/core/comfy/client.ts, 2026-09-06
 // ComfyUI-Backend: Workflow absenden, auf das Ergebnis warten, Bild holen. Pure
 // (kein obsidian-Import) — der Transport wird injiziert, wie bei ChatClient/Txt2ImgClient.

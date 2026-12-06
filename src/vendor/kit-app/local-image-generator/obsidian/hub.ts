@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/local-image-generator/obsidian/hub.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/local-image-generator/obsidian/hub.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Plugin-eigene Tab-Ids für den Kit-Hub. Der Rumpf (Aufbau, Navigation, ARIA) liegt seit
 // Kit 0.27.0 in ../vendor/kit-obsidian/hub.ts (buildHubInto); das zugehörige HUB_CSS ist in
 // styles.css übernommen — das Kit injiziert bewusst kein CSS.

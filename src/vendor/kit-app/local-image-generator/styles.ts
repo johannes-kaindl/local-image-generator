@@ -1,6 +1,6 @@
-// vendored from obsidian-kit@0.131.0, src/apps/local-image-generator/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/local-image-generator/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Das Stylesheet des Local Image Generators: nur Theme-Variablen (UI-STANDARD §3). Das Plugin erzeugt daraus mit den Kit-Konstanten seine `styles.css` (Store-Artefakt);
- *  die Reihenfolge ist Teil des Verhaltens: LOCAL_IMAGE_GENERATOR_CSS, HUB_CSS, …_PANEL_CSS, CROP_MODAL_CSS, SEGMENTED_CONTROL_CSS, …_COMFY_CSS, STATUS_INDICATOR_CSS, MODEL_ROW_CSS, …_HIDDEN_CSS. */
+ *  die Reihenfolge ist Teil des Verhaltens: LOCAL_IMAGE_GENERATOR_CSS, HUB_CSS, …_PANEL_CSS, CROP_MODAL_CSS, SEGMENTED_CONTROL_CSS, …_COMFY_CSS, STATUS_INDICATOR_CSS, MODEL_ROW_CSS, …_HIDDEN_CSS. Dazu gehören für den Einstellungs-Tab (Runde 2) `NAMED_LIST_SETTINGS_CSS` und `SETTINGS_OVERVIEW_CSS` aus dem Kit: das Plugin setzt sie beim Zusammenbauen ein. */
 
 /** Das eigene Stylesheet (Präfix lig-), erster Teil: Panel, Reglerraster, Karte, Statuszeile. Davor steht nichts, danach HUB_CSS. */
 export const LOCAL_IMAGE_GENERATOR_CSS = `
@@ -42,7 +42,7 @@ export const LOCAL_IMAGE_GENERATOR_CSS = `
 @keyframes lig-spin { to { transform: rotate(360deg); } }
 `;
 
-/** Zwischen HUB_CSS und CROP_MODAL_CSS: Vorlagen-Zeile, Stil-Chips, Preset-Editor, Verlauf, Modell-Dropdown. */
+/** Zwischen HUB_CSS und CROP_MODAL_CSS: Vorlagen-Zeile, Stil-Chips, Verlauf, Modell-Dropdown. */
 export const LOCAL_IMAGE_GENERATOR_PANEL_CSS = `
 /* Vorlagen-Zeile (img2img, 0.8). Steht bewusst VOR .is-hidden: die Aus-Schaltung traegt nur
    eine Klasse und verloere gegen jede spaetere Ein-Klassen-Regel, die display setzt. */
@@ -92,8 +92,6 @@ export const LOCAL_IMAGE_GENERATOR_PANEL_CSS = `
 .okit-collapsible-chevron { display: inline-flex; color: var(--text-muted); }
 .okit-collapsible-body { padding-top: var(--size-4-2); }
 .okit-collapsible-body.is-collapsed { display: none; }
-
-.lig-preset-suffix { flex: 1 1 14em; }
 
 /* History-Tab: Kopf (Umschalter + Clear), Zeilen, Gruppen */
 .lig-hist-head { display: flex; align-items: center; gap: 8px; padding: 8px; }
