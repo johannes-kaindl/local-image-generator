@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.27.0] — 2026-12-06
+
 ### Changed
 
 - The settings page is now an overview with sections (Engine, Output, Styles, Storage, Connection, Advanced) and a help line on top. Your saved styles are a list you can add to, edit and remove from. Stored values keep working; no keys change.
