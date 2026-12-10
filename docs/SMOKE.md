@@ -130,6 +130,7 @@ npm run smoke:gui -- --port <port> --vault <name> --comfy http://127.0.0.1:8199 
 | 57 | Erzeugen nach Bearbeiten mit gesetzter Vorlage lädt nichts hoch | die Vorlage bleibt im Zustand, Erzeugen darf sie nicht senden: Upload-Zähler des Mocks unverändert, Mock sieht `txt2img` |
 | 58 | Kontextmenü an Bilddatei, Reiter und eingebettetem Bild (Editor) bietet Bearbeiten und Hochskalieren | Menü als DOM (`rechtsklickMenue`), eine Notiz bekommt keine Einträge; der Klick setzt Aufgabe und Vorlage, Upload-Zähler unverändert. In der Leseansicht zeigt Obsidian 1.15.1 am Bild kein Kontextmenü |
 | 59 | Einstellungsseite zeigt das Feld *Workflow-Ordner* mit dem gespeicherten Wert | gemessen am gerenderten Tab (Breite, Wert, Zeilenname); bis 0.24.0 war das Feld nie zu sehen, weil der Renderer die Zeile nach dem Anhängen leerte |
+| 60 | Escape im Auswahldialog *Vorlage wählen* bricht ab | das Versprechen von `pickNote` löst mit `null` auf (während des Klicks mitgeschrieben), der Dialog ist zu, keine Vorlage gesetzt; echte Taste über CDP, ohne Server |
 
 Punkt 12 läuft trotz seiner Nummer im `--quick`-Teil, direkt nach 4: er braucht keine Generierung. Die Nummer ist ein **Name**, keine Reihenfolge — eine Umnummerierung von 5–11 würde die Befund-Rückverweise weiter unten („Punkt 4 war ein Falsch-Rot", „Punkt 3 und 8") stillschweigend auf andere Prüfungen zeigen lassen.
 

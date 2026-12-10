@@ -184,6 +184,7 @@ const PUNKTE = [
   "57. ComfyUI: Erzeugen nach Bearbeiten mit gesetzter Vorlage lädt nichts hoch",
   "58. ComfyUI: Kontextmenü an Bilddatei und eingebettetem Bild bietet Bearbeiten/Hochskalieren, der Klick setzt Aufgabe und Vorlage",
   "59. ComfyUI: die Einstellungsseite zeigt das Feld Workflow-Ordner mit dem gespeicherten Wert",
+  "60. Escape im echten Auswahldialog („Vorlage wählen“) liefert den Abbruch: das Versprechen löst mit null auf, die Vorlage bleibt",
 ] as const;
 
 /** Klick-Modus des Laufs (`--halten <ms>`, `--klick-gegenprobe`); Default 0 ms ohne Gegenprobe (Welle 21). */
@@ -3625,6 +3626,62 @@ async function runHelpRowCheck(cdp: Cdp): Promise<void> {
 }
 
 /**
+ * Punkt 60: Escape am echten Auswahldialog (`pickNote`). „Nichts passiert" sieht von aussen genauso aus wie ein
+ * Versprechen, das nie aufloest (der Defekt der frueheren Eigenfassung), deshalb wird das Versprechen selbst
+ * beobachtet: nur fuer den synchronen Klick ersetzt eine mitschreibende Unterklasse `window.Promise`; das erste
+ * dabei gebaute Versprechen ist das von `pickNote`. Escape kommt als echte Taste ueber CDP. Kein Server, keine Generierung.
+ */
+async function runPickCancelCheck(cdp: Cdp): Promise<void> {
+  const NAME = "60. Escape im echten Auswahldialog („Vorlage wählen“) liefert den Abbruch: das Versprechen löst mit null auf, die Vorlage bleibt";
+  const offen = await cdp.evaluate<{ dialog: boolean; versprechen: number } | null>(`
+    const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
+    if (p.settings.engine !== "server") await p.setEngine("server");
+    p.state.initImage = null;
+    p.refreshViews();
+    document.querySelector('.okit-hub-tab[data-tab="generate"]')?.click();
+    await new Promise((r) => setTimeout(r, 400));
+    const knopf = [...document.querySelectorAll(".lig-init-row button")]
+      .find((b) => b.textContent.trim() === ${JSON.stringify(t("generate.initImagePick"))});
+    if (!knopf || knopf.getClientRects().length === 0) return null;
+    const Original = window.Promise;
+    const log = (window.__ligPick = []);
+    window.Promise = class extends Original {
+      constructor(executor) {
+        const eintrag = { geloest: false, wert: "offen" };
+        super((resolve, reject) => executor((v) => { if (!eintrag.geloest) { eintrag.geloest = true; eintrag.wert = v; } resolve(v); }, reject));
+        log.push(eintrag);
+      }
+    };
+    try { knopf.click(); } finally { window.Promise = Original; }
+    await new Promise((r) => setTimeout(r, 500));
+    return { dialog: !!activeDocument.querySelector(".prompt-input"), versprechen: log.length };
+  `);
+  if (offen === null || !offen.dialog || offen.versprechen === 0) {
+    nichtGemessen(NAME, offen === null ? "Knopf zum Wählen der Vorlage nicht sichtbar" : `Dialog offen: ${offen.dialog}, mitgeschriebene Versprechen: ${offen.versprechen}`);
+    return;
+  }
+  const taste = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", ...taste });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...taste });
+  const danach = await cdp.evaluate<{ dialog: boolean; geloest: boolean; istNull: boolean; vorlage: boolean }>(`
+    await new Promise((r) => setTimeout(r, 500));
+    const erstes = window.__ligPick[0];
+    delete window.__ligPick;
+    return {
+      dialog: !!activeDocument.querySelector(".prompt-input"),
+      geloest: erstes.geloest,
+      istNull: erstes.wert === null,
+      vorlage: app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].state.initImage !== null,
+    };
+  `);
+  record(
+    NAME,
+    !danach.dialog && danach.geloest && danach.istNull && !danach.vorlage,
+    `Dialog zu: ${!danach.dialog} · Versprechen gelöst: ${danach.geloest} · Wert null: ${danach.istNull} · Vorlage gesetzt: ${danach.vorlage}`,
+  );
+}
+
+/**
  * Punkte 42–44: Image-Playground-Backend (Spec Baustein 5, Welle 13) — Backend-Wahl,
  * Settings-Zeile und Fehlerpfad. Der echte Kurzbefehl-Rundlauf ist am CDP nicht ehrlich
  * pruefbar (Kit-Kommentar shortcuts-bridge.ts: "kein automatisierter GUI-Smoke moeglich" —
@@ -4765,6 +4822,9 @@ async function main(): Promise<void> {
 
     // --- 45. Endpunkt-Sektion mit Fake-Manager (Welle 20) ---------------------
     await runEndpointSourceCheck(cdp);
+
+    // --- 60. Escape im echten Auswahldialog -----------------------------------
+    await runPickCancelCheck(cdp);
   } finally {
     // Aufräumen darf nie am Ergebnis hängen: auch ein abgebrochener Lauf gibt den Vault
     // so zurück, wie er ihn vorgefunden hat.
