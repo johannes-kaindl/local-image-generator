@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/local-image-generator/obsidian/legacy-cache.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/apps/local-image-generator/obsidian/legacy-cache.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Aufräumer für den 0.x-In-Process-Cache: die SD-Turbo-Gewichte (~2,5 GB) liegen
 // bei Bestandsinstallationen noch in der Cache API. Name des 0.x-Caches — als Literal geschrieben statt aus
 // model-store.ts importiert, weil das heutige model-store.ts einen anderen Cache verwaltet (`ASSET_CACHE_NAME`)

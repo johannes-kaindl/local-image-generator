@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/local-image-generator/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/apps/local-image-generator/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Das Stylesheet des Local Image Generators: nur Theme-Variablen (UI-STANDARD §3). Das Plugin erzeugt daraus mit den Kit-Konstanten seine `styles.css` (Store-Artefakt);
  *  die Reihenfolge ist Teil des Verhaltens: LOCAL_IMAGE_GENERATOR_CSS, HUB_CSS, …_PANEL_CSS, CROP_MODAL_CSS, SEGMENTED_CONTROL_CSS, …_COMFY_CSS, STATUS_INDICATOR_CSS, MODEL_ROW_CSS, …_HIDDEN_CSS. Dazu gehören für den Einstellungs-Tab (Runde 2) `NAMED_LIST_SETTINGS_CSS` und `SETTINGS_OVERVIEW_CSS` aus dem Kit: das Plugin setzt sie beim Zusammenbauen ein. */
 
@@ -75,23 +75,6 @@ export const LOCAL_IMAGE_GENERATOR_PANEL_CSS = `
 .lig-chip.is-active { background: var(--interactive-accent); color: var(--text-on-accent); border-color: var(--interactive-accent); }
 .lig-prompt-row { display: flex; align-items: flex-start; gap: var(--size-4-1); }
 .lig-prompt-row .lig-prompt { flex: 1 1 auto; }
-
-/* vendored aus obsidian-kit COLLAPSIBLE_CSS (das Kit injiziert bewusst kein CSS selbst) */
-.okit-collapsible-header {
-  display: flex; align-items: center; gap: var(--size-4-2);
-  cursor: pointer; padding: var(--size-4-2) 0;
-  font-weight: var(--font-semibold); color: var(--text-normal);
-  border-bottom: 1px solid var(--background-modifier-border);
-}
-.okit-collapsible-header:hover { color: var(--text-accent); }
-.okit-collapsible-header:focus-visible {
-  outline: 2px solid var(--interactive-accent);
-  outline-offset: 2px;
-  border-radius: var(--radius-s);
-}
-.okit-collapsible-chevron { display: inline-flex; color: var(--text-muted); }
-.okit-collapsible-body { padding-top: var(--size-4-2); }
-.okit-collapsible-body.is-collapsed { display: none; }
 
 /* History-Tab: Kopf (Umschalter + Clear), Zeilen, Gruppen */
 .lig-hist-head { display: flex; align-items: center; gap: 8px; padding: 8px; }

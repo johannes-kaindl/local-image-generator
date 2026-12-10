@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/local-image-generator/core/comfy/progress.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/apps/local-image-generator/core/comfy/progress.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // ComfyUI-Fortschritt per WebSocket: die reine Seite (Nachricht lesen, Adresse bilden).
 // Der Socket selbst liegt in `vendor/kit-obsidian/text-socket.ts` (Kit `openTextSocket`, verdrahtet in `obsidian/http.ts`); ob der Lauf gelang, steht weiter
 // in /history (`client.ts`) — der Socket liefert nur den Balken, faellt er aus, bleibt der

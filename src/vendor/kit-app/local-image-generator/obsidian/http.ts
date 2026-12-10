@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/local-image-generator/obsidian/http.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/apps/local-image-generator/obsidian/http.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Netz-Helfer über Obsidians requestUrl (CORS-frei) — kapselt den obsidian-Import,
 // damit A1111Client pure bleibt. Muster: yijing-oracle/src/obsidian/http.ts.
 import { requestUrl } from "obsidian";

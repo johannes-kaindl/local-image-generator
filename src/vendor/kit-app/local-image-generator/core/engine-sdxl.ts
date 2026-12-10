@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/local-image-generator/core/engine-sdxl.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/apps/local-image-generator/core/engine-sdxl.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // SDXL-Turbo-Pipeline — siehe engine.ts fuer die Grundstruktur: tokenize →
 // text_encoder → UNet-Loop (Euler-Ancestral, guidance 1.0) → VAE-Decode → RGBA. SDXL hat
 // ZWEI Text-Encoder statt einem: deren vorletzte Hidden-States werden auf 2048 konkateniert,

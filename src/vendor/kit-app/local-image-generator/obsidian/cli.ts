@@ -1,8 +1,9 @@
-// vendored from obsidian-kit@0.136.0, src/apps/local-image-generator/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/apps/local-image-generator/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`local-image-generator:<name>`), under the contract of the kit (`cli-actions`).
-// All of them only read: nothing here generates an image, loads a model or writes to the vault. Each action asks the same
-// function the surface asks (`api.status()`, `loadComfyLibrary()`, `checkServer()`, the history behind the History tab) and
-// turns the result into an answer. The answers are English and do not go through the plugin's i18n.
+// Nothing here generates an image, loads a model or writes to the vault. All of them but `history-clear` only read;
+// `history-clear` empties the history the plugin keeps in its own data. Each action asks the same function the surface asks
+// (`api.status()`, `loadComfyLibrary()`, `checkServer()`, `clearHistory()`, the history behind the History tab) and turns
+// the result into an answer. The answers are English and do not go through the plugin's i18n.
 import type { App } from "obsidian";
 import type { ActiveWorkflow, LibraryState } from "../core/comfy/library";
 import type { WorkflowRole } from "../core/comfy/workflow";
@@ -28,6 +29,7 @@ export interface CliHost {
   comfyWorkflow(role: WorkflowRole): ActiveWorkflow | null;
   loadComfyLibrary(): Promise<LibraryState>;
   checkServer(): Promise<ServerState>;
+  clearHistory(): Promise<void>;
 }
 
 const HISTORY_DEFAULT = 10;
@@ -130,6 +132,14 @@ function listHistory(host: CliHost, values: Readonly<Record<string, string>>): C
   };
 }
 
+async function clearHistory(host: CliHost, preview: boolean): Promise<CliOutcome> {
+  const entries = host.settings.history.length;
+  const data = { entries };
+  if (entries === 0) return { summary: "The history is already empty.", effect: "unchanged", data };
+  if (!preview) await host.clearHistory();
+  return { summary: `${preview ? "Would clear" : "Cleared"} ${plural(entries, "history entry", "history entries")}.`, effect: "deleted", data };
+}
+
 async function listWorkflows(host: CliHost): Promise<CliOutcome> {
   const library = await host.loadComfyLibrary();
   if (library.kind === "unconfigured") {
@@ -225,6 +235,16 @@ export function imageCliActions(host: CliHost): CliAction[] {
       description: 'Ask the configured image server or ComfyUI server whether it answers, as "Test connection" does. Generates nothing.',
       writes: false,
       run: (call) => testServer(call.app, host),
+    },
+    {
+      name: "history-clear",
+      description: 'Delete every entry of the generation history, like "Clear all" on the History tab. Images and notes in the vault stay. It cannot be undone. Needs the switch delete.',
+      writes: true,
+      dryRun: true,
+      stateOnly: true,
+      confirm: "delete",
+      preview: () => clearHistory(host, true),
+      run: () => clearHistory(host, false),
     },
   ];
 }

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/local-image-generator/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/apps/local-image-generator/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Verdrahtung des Local Image Generators: EIN registerView, Command + Ribbon, Host-Implementierung fuer die
 // View. Aus local-image-generator@0.25.0 `src/main.ts` gehoben (Welle 42); die Plugin-Klasse ist hier ein Ablauf-Objekt, das
 // das Plugin bekommt. Thin Client — keine In-Process-Engine mehr: generate() spricht je Modus mit einem Backend.
@@ -48,7 +48,9 @@ import { hasLegacyCache } from "./legacy-cache";
 import { LocalEngineBackend, SessionBuildTimeout } from "./local-engine";
 import { PlaygroundBackend } from "./playground-backend";
 import { createShortcutsBridge, type ShortcutsBridge } from "../../../kit-obsidian/shortcuts-bridge";
-import { DownloadAborted, IntegrityError, ModelStore } from "./model-store";
+import { ModelStore } from "./model-store";
+import { AssetIntegrityError } from "../../../kit/asset-store";
+import { isAbortError } from "../../../kit/race-abort";
 import { checkGpu, createOrtSession, initOrt } from "./ort-host";
 import { base64OfDataUrl, decodeInitImage, rgbaToDataUrl } from "./png";
 import { cropImageToBase64, fitImageToBase64 } from "../../../kit-obsidian/image-crop";
@@ -336,10 +338,7 @@ export class LocalImageGeneratorApp {
           confirmLabel: t("history.clear"),
           cancelLabel: t("modal.cancel"),
         }).then((ok) => {
-          if (!ok) return;
-          this.settings.history = [];
-          void this.saveSettings();
-          this.refreshViews();
+          if (ok) void this.clearHistory();
         });
       },
       setHistoryView: (v) => {
@@ -358,7 +357,8 @@ export class LocalImageGeneratorApp {
     this.plugin.registerView(VIEW_TYPE, (leaf) => new GeneratorView(leaf, host));
     this.plugin.addRibbonIcon("image-plus", t("view.title"), () => void this.activateView());
     this.plugin.addCommand({ id: "open", name: t("cmd.open"), callback: () => void this.activateView() });
-    // Die Befehle am Obsidian-CLI (`local-image-generator:status` und die Aktionen aus `obsidian/cli.ts`, alle nur lesend);
+    // Die Befehle am Obsidian-CLI (`local-image-generator:status` und die Aktionen aus `obsidian/cli.ts`; schreibend ist allein
+    // `history-clear`, und das nur am eigenen Zustand);
     // ohne die API in der App geschieht nichts.
     registerCliActions(this.plugin, imageCliActions(this), { state: () => cliState(this) });
     // Rechtsklick auf eine Bilddatei (Dateiliste, Reiter, Bild-Einbettung): ComfyUI-Aufgaben mit dieser Datei als Vorlage.
@@ -507,9 +507,6 @@ export class LocalImageGeneratorApp {
     };
   }
 
-  /** Der einzige Vault-Write der Provider-API. Nutzt dieselbe Ablage wie der Create-Knopf
-   *  (Ausgabeziel, Dedup, optional Ergebnis-Notiz) — ein Fremdplugin soll nicht an der
-   *  Einstellung des Nutzers vorbei schreiben. */
   /** Vault-Datei → Vorlage. Die Bytes werden EINMAL gelesen und als dataUrl gehalten: das
    *  Vorschaubild braucht sie, und der naechste Lauf schickt genau diese Bytes. Ein zweites
    *  Lesen zum Generier-Zeitpunkt koennte eine inzwischen geaenderte Datei erwischen — die
@@ -547,6 +544,18 @@ export class LocalImageGeneratorApp {
     await this.setInitImage(file);
   }
 
+  /** Leert den Verlauf, ohne zu fragen: die Rückfrage stellt der Aufrufer (Knopf im Reiter
+   *  Verlauf: Dialog; CLI `history-clear`: Schalter `delete`). Bilder im Vault bleiben. */
+  async clearHistory(): Promise<void> {
+    this.settings.history = [];
+    this.refreshViews();
+    await this.saveSettings();
+  }
+
+  /** `save` der Provider-API: nutzt dieselbe Ablage wie der Create-Knopf (Ausgabeziel, Dedup,
+   *  optional Ergebnis-Notiz) — ein Fremdplugin soll nicht an der Einstellung des Nutzers vorbei
+   *  schreiben. Der zweite Vault-Write der API ist `saveToFolder` (`generateImage` des
+   *  Kit-Vertrags): dort nennt der Aufrufer den Zielordner. */
   private async saveApiImage(image: ApiImage | ApiUpscaleImage, createNote: boolean): Promise<ApiSaveResult> {
     // Derselbe Grund wie beim `run`-Guard oben: ein Konsument haelt seine api-Referenz ueber
     // unser Entladen hinaus. Der Vertrag ist generate() → Mensch schaut sich das Bild an →
@@ -722,10 +731,10 @@ export class LocalImageGeneratorApp {
     } catch (e) {
       if (this.unloaded) return;
       this.downloadAbort = null;
-      if (e instanceof DownloadAborted) {
+      if (isAbortError(e)) {
         await this.refreshEngineState();
-      } else if (e instanceof IntegrityError) {
-        this.setEngineState({ kind: "error", message: t("engine.integrityError", e.file.path) });
+      } else if (e instanceof AssetIntegrityError) {
+        this.setEngineState({ kind: "error", message: t("engine.integrityError", e.fileName) });
       } else {
         this.setEngineState({ kind: "error", message: errorMessage(e) });
       }

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/local-image-generator/core/pipeline/scheduler.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/apps/local-image-generator/core/pipeline/scheduler.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // zurueckgeholt aus local-image-generator@0.4.4, 2026-08-19
 // Euler-Ancestral-Scheduler für sd-turbo — portiert nach dem Muster von
 // microsoft/onnxruntime-inference-examples js/sd-turbo bzw. diffusers

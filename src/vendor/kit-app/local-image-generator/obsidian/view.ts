@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/local-image-generator/obsidian/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/apps/local-image-generator/obsidian/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die EINE View des Plugins (UI-STANDARD §1/§4): ein Tab-Hub. Der View selbst ist nur
 // die Hülle — Aufbau + Navigation liegen im Kit-Hub (buildHubInto), der Inhalt in den Panels.
 // Kennt weder Plugin noch Engine — nur den schmalen ViewHost.

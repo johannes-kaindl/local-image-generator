@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.136.0"
+      "ref": "0.145.0"
     },
     "code-kit": {
-      "ref": "0.115.0"
+      "ref": "0.120.0"
     }
   },
   "targets": [
@@ -13,6 +13,7 @@
       "source": "code-kit",
       "from": "src/ts/pure",
       "modules": [
+        "bytes-hex",
         "asset-bytes",
         "chat-archive",
         "chat-history",

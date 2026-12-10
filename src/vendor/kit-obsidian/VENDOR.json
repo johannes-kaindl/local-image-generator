@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.136.0",
-  "sha": "1d73562",
+  "version": "0.145.0",
+  "sha": "1ed11c0",
   "vendored": "cli-actions.ts, clock.ts, confirm.ts, create-note.ts, crop-modal.ts, endpoint-secrets.ts, endpoint-source.ts, folder-suggest.ts, help-setting.ts, hub.ts, image-crop.ts, model-picker.ts, model-row.ts, open-note.ts, path-reservation.ts, pick-note.ts, plugin-api.ts, plugin-language.ts, plugin-settings.ts, raster-canvas.ts, resolve-link.ts, safe-file-name.ts, secrets.ts, segmented-control.ts, setting-body-host.ts, settings_walker.ts, shortcuts-bridge.ts, sidebar-view.ts, status-indicator.ts, text-socket.ts, vault-folder.ts, watch-folder.ts, named-list-settings.ts, settings-overview.ts, shortcut-settings.ts, prompt-text.ts, setting-status.ts",
   "note": "Verbatim snapshot. Never hand-edit. Pins in tools/kit-sync.json, re-vendor via tools/sync-kit.sh (zentrales kit-sync im Dach). version/sha gelten AUSSCHLIESSLICH fuer die unter \"vendored\" gelisteten Dateien; abweichende Einzelpins stehen dort inline (Datei (quelle@version, sha)). Eigene Ablage neben src/vendor/kit/, weil diese Module \"obsidian\" importieren (scripts/check-pure.mjs scannt src/vendor/kit dagegen). HUB_CSS aus hub.ts ist zusaetzlich in styles.css uebernommen — das Kit injiziert kein CSS.",
   "license": "AGPL-3.0-or-later"

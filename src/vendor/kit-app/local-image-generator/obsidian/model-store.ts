@@ -1,12 +1,20 @@
-// vendored from obsidian-kit@0.136.0, src/apps/local-image-generator/obsidian/model-store.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/apps/local-image-generator/obsidian/model-store.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Asset-Ablage über die Cache API: liegt im Electron-Profil AUSSERHALB des Vaults
 // (wird nie gesynct), überlebt Neustarts, Datei-Granularität beim Retry. Deps injizierbar → in Node
 // testbar. Kein obsidian-Import.
 //
 // Der Streaming-Kern je Datei (tee(): ein Zweig in cache.put, einer für Bytes/Fortschritt/Hash)
-// liegt seit Kit 0.27.0 zentral in obsidian-kit als pure/cache-download.ts::streamIntoCache —
-// kanonische Quelle war genau dieses downloadOne (@0.4.4). Hier bleibt das Domäneneigene:
-// Key-Ableitung, Manifest-Liste, Fortschritts-Hülle und das Hash-Urteil.
+// ist code-kit `web/cache-download::streamIntoCache`; Prüfsummen-Fehler, Abbruch und die Meldung
+// „asset not downloaded“ kommen aus `web/asset-store` und `pure/race-abort`.
+//
+// Die Klasse `AssetStore` aus `web/asset-store` ruft diese Datei nicht, weil jeder Unterschied am
+// Datenweg hängt:
+//  - Prüfsumme: `AssetStore` liest die abgelegte Datei danach ganz in einen ArrayBuffer und hasht
+//    den; die UNet-Datei hat rund 1,7 GB. Hier läuft der Hash beim Streamen mit, Speicher konstant.
+//  - HTTP-Status: hier gilt nur 200 (ein 206 ist ein halber Bereich), `AssetStore` nimmt `res.ok`.
+//  - Schlüssel: `cacheKey()` muss bleiben (Bestandsdownloads), samt Einmal-Migration
+//    `migrateLegacyKeys`, die `AssetStore` nicht kennt.
+//  - Fortschritt: das Panel zeigt Bytes je Datei und eine eigene Phase „verifying“.
 //
 // Transport ist `activeWindow.fetch` als Member-Access — PROF-OBS-12 erlaubt das genau für den Fall
 // „unvermeidbar": speicherkonstantes Streaming einer 1,7-GB-Datei in die Cache API geht nur mit
@@ -15,6 +23,8 @@
 // Member-Access ist sauber.
 import { assetUrl, cacheKey, legacyCacheKey, type AssetFile, type AssetKey } from "../core/model-manifest";
 import { streamIntoCache, type CacheLike } from "../../../kit/cache-download";
+import { AssetIntegrityError, verifyFailureMessage } from "../../../kit/asset-store";
+import { abortError, isAbortError } from "../../../kit/race-abort";
 import { Sha256 } from "../../../kit/sha256";
 
 export const ASSET_CACHE_NAME = "local-image-generator-assets";
@@ -43,24 +53,6 @@ export interface DownloadProgress {
   phase: "downloading" | "verifying";
 }
 
-export class DownloadAborted extends Error {
-  constructor() {
-    super("download aborted");
-    this.name = "DownloadAborted";
-  }
-}
-
-export class IntegrityError extends Error {
-  constructor(
-    public readonly file: AssetFile,
-    expected: string,
-    actual: string,
-  ) {
-    super(`integrity check failed for ${file.path}: expected ${expected.slice(0, 12)}…, got ${actual.slice(0, 12)}…`);
-    this.name = "IntegrityError";
-  }
-}
-
 const realDeps: StoreDeps = {
   openCache: () => caches.open(ASSET_CACHE_NAME),
   fetchFn: (url, init) => activeWindow.fetch(url, init),
@@ -87,7 +79,8 @@ export class ModelStore {
   }
 
   /** Lädt alle noch fehlenden Dateien der Liste. Fertige Dateien bleiben bei Abbruch/Fehler im
-   *  Cache; die angefangene wird verworfen. Wirft DownloadAborted, IntegrityError oder Error. */
+   *  Cache; die angefangene wird verworfen. Wirft einen AbortError (`isAbortError`), AssetIntegrityError (`fileName` ist der
+   *  Pfad im Manifest) oder Error. */
   async download(
     files: readonly AssetFile[],
     baseUrl: string,
@@ -108,7 +101,7 @@ export class ModelStore {
         );
       } catch (e) {
         await cache.delete(key).catch(() => false);
-        if (signal.aborted || (e instanceof DOMException && e.name === "AbortError")) throw new DownloadAborted();
+        if (signal.aborted || isAbortError(e)) throw abortError();
         throw e;
       }
     }
@@ -133,7 +126,7 @@ export class ModelStore {
       label: file.path,
       // Ein 206 ist hier kein Erfolg, sondern ein halber Bereich; der Kit-Default waere res.ok.
       accept: (r) => r.status === 200,
-      abortError: () => new DownloadAborted(),
+      abortError,
       onChunk: (c) => hasher.update(c),
       // Das Kit reicht als zweites Argument den content-length mit; die Gesamtanzeige haengt
       // hier am Manifest (file.bytes), nicht am Header.
@@ -147,13 +140,13 @@ export class ModelStore {
     // Nach dem abgeschlossenen `put` (das steckt jetzt im Kit-Modul), nicht davor.
     report(received, "verifying");
     const actual = hasher.digestHex();
-    if (actual !== file.sha256) throw new IntegrityError(file, file.sha256, actual);
+    if (actual !== file.sha256) throw new AssetIntegrityError(file.path, file.sha256, actual);
   }
 
   private async matchOrThrow(file: AssetFile): Promise<Response> {
     const cache = await this.deps.openCache();
     const res = await cache.match(cacheKey(file));
-    if (!res) throw new Error(`asset not downloaded: ${file.path}`);
+    if (!res) throw new Error(verifyFailureMessage({ ok: false, fileName: file.path, expected: file.sha256, actual: "" }));
     return res;
   }
 
