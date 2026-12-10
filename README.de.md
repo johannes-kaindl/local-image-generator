@@ -204,7 +204,7 @@ Der zentrale Guide — die Import-Fragen des Kurzbefehls, die vollständige Fehl
 
 ## Kommandozeile
 
-Das Plugin meldet Befehle an der Kommandozeilen-Schnittstelle von Obsidian an (sie muss in den allgemeinen Einstellungen von Obsidian eingeschaltet sein). Sie laufen als `obsidian <befehl>`, arbeiten gegen die laufende Desktop-App und antworten auf Englisch. Alle lesen nur: Kein Befehl erzeugt ein Bild, lädt ein Modell herunter oder in den Speicher oder schreibt in den Vault. Für Skripte `format=json` anhängen und in dieser Antwort an `ok` ablesen, ob der Aufruf gelungen ist.
+Das Plugin meldet Befehle an der Kommandozeilen-Schnittstelle von Obsidian an (sie muss in den allgemeinen Einstellungen von Obsidian eingeschaltet sein). Sie laufen als `obsidian <befehl>`, arbeiten gegen die laufende Desktop-App und antworten auf Englisch. Kein Befehl erzeugt ein Bild, lädt ein Modell herunter oder in den Speicher oder schreibt in den Vault. Alle lesen nur, außer `history-clear`: Der leert den Verlauf, den das Plugin selbst führt. Für Skripte `format=json` anhängen und in dieser Antwort an `ok` ablesen, ob der Aufruf gelungen ist.
 
 Ein Plugin-Befehl in einem Vault, der nicht der Standard-Vault ist, wird nur mit `vault=<Name>` an **erster** Stelle erreicht; ohne antwortet das CLI `Error: Command … not found`. Der Exit-Code des CLI ist auch bei Fehlern 0; `obsidian-shell run` macht daraus 20.
 
@@ -214,6 +214,7 @@ Ein Plugin-Befehl in einem Vault, der nicht der Standard-Vault ist, wird nur mit
 | `local-image-generator:history` | `limit=<n>` (1 bis 20, Vorgabe 10) | Die Rezepte des Reiters **Verlauf**, neueste zuerst, mit Prompts und dem Vault-Pfad einer Vorlage |
 | `local-image-generator:workflows` | | Liest den ComfyUI-Workflow-Ordner aus den Einstellungen und nennt je Datei die Rolle oder warum sie nicht nutzbar ist |
 | `local-image-generator:check-server` | | Fragt den eingestellten Bildserver oder ComfyUI-Server, ob er antwortet, wie **Verbindung testen** |
+| `local-image-generator:history-clear` | `delete` (Pflicht), `dry-run` | Löscht alle Einträge des Reiters **Verlauf**, wie **Alles löschen**; Bilder und Notizen im Vault bleiben. Das lässt sich nicht rückgängig machen. `dry-run` nennt nur, wie viele Einträge es wären |
 
 `check-server` wartet höchstens 3 Sekunden auf die Antwort des Servers; danach gelingt der Aufruf trotzdem, mit `"reachable":false`. Ist der LLM Endpoint Manager installiert, prüft er zuerst seine Bild-Endpunkte nacheinander; der ganze Aufruf dauert höchstens 240 Sekunden und endet dann mit dem Fehler `failed`. Ist keiner der eingeschalteten Bild-Endpunkte nutzbar, lautet die Antwort `"reachable":false` und sagt das; ein Manager ohne Bild-Endpunkt oder mit lauter ausgeschalteten wird mit diesem Grund abgelehnt (`refused`). Diese Grenzen stammen aus dem Code und seinen Tests; die Dauer an einem echten Server ist nicht gemessen.
 
@@ -244,7 +245,7 @@ $ obsidian local-image-generator:check-server format=json
 ## Konfiguration
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/johannes-kaindl/local-image-generator/main/docs/images/settings.png" alt="Die Einstellungen des Plugins mit gewählter eingebauter Engine: die Engine-Auswahl, die SD-Turbo-Modellzeile mit dem Zustand Ready und einem Remove-Knopf, Bilder- und Notizordner, Modus des Create-Knopfes, Standard-Schrittzahl, die editierbare Liste der Stil-Chips und die Download-Quelle unter Advanced." width="515">
+  <img src="https://raw.githubusercontent.com/johannes-kaindl/local-image-generator/main/docs/images/settings.png" alt="Die Einstellungen des Plugins mit gewählter eingebauter Engine: die Engine-Auswahl, die SD-Turbo-Modellzeile mit dem Zustand Not downloaded und einem Download-Knopf, Modus des Create-Knopfes, Standard-Schrittzahl, die editierbare Liste der Stil-Chips, Bilder- und Notizordner und die Download-Quelle unter Advanced." width="515">
 </p>
 
 **Einstellungen → Local Image Generator**:

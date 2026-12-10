@@ -218,7 +218,7 @@ The central guide — the Shortcut's import questions, the full error table (gua
 
 ## Command line
 
-The plugin adds commands to Obsidian's command line interface (it has to be switched on in Obsidian's general settings). They run as `obsidian <command>`, work against the running desktop app and answer in English. All of them only read: no command generates an image, downloads or loads a model, or writes to the vault. Add `format=json` for scripts, and read `ok` in that answer to see whether the call succeeded.
+The plugin adds commands to Obsidian's command line interface (it has to be switched on in Obsidian's general settings). They run as `obsidian <command>`, work against the running desktop app and answer in English. No command generates an image, downloads or loads a model, or writes to the vault. All of them only read, except `history-clear`, which empties the history the plugin keeps. Add `format=json` for scripts, and read `ok` in that answer to see whether the call succeeded.
 
 A plugin command in a vault that is not the default vault is only reached with `vault=<name>` as the **first** argument; without it the CLI answers `Error: Command … not found`. The exit code of the CLI is 0 even for errors; `obsidian-shell run` turns them into exit code 20.
 
@@ -228,6 +228,7 @@ A plugin command in a vault that is not the default vault is only reached with `
 | `local-image-generator:history` | `limit=<n>` (1 to 20, default 10) | The recipes of the **History** tab, newest first, with their prompts and the vault path of a template image |
 | `local-image-generator:workflows` | | Reads the ComfyUI workflow folder of the settings and names each file's role, or why it cannot be used |
 | `local-image-generator:check-server` | | Asks the configured image server or ComfyUI server whether it answers, as **Test connection** does |
+| `local-image-generator:history-clear` | `delete` (required), `dry-run` | Deletes every entry of the **History** tab, as **Clear all** does; images and notes in the vault stay. It cannot be undone. `dry-run` only says how many entries it would delete |
 
 `check-server` waits at most 3 seconds for the server's answer; after that the call still succeeds, with `"reachable":false`. With the LLM Endpoint Manager installed, the manager first probes its image endpoints one after another; the whole call takes at most 240 seconds and then ends with the error `failed`. If none of the enabled image endpoints can be used, the answer is `"reachable":false` and says so; a manager without an image endpoint, or with all of them switched off, is `refused` with that reason. These limits come from the code and its tests; the duration against a real server has not been measured.
 
@@ -258,7 +259,7 @@ $ obsidian local-image-generator:check-server format=json
 ## Configuration
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/johannes-kaindl/local-image-generator/main/docs/images/settings.png" alt="The plugin settings with the built-in engine selected: the engine picker, the SD-Turbo model row showing Ready with a Remove button, image and note folders, the Create button mode, default steps, the editable list of style chips, and the download source under Advanced." width="515">
+  <img src="https://raw.githubusercontent.com/johannes-kaindl/local-image-generator/main/docs/images/settings.png" alt="The plugin settings with the built-in engine selected: the engine picker, the SD-Turbo model row showing Not downloaded with a Download button, the Create button mode, default steps, the editable list of style chips, image and note folders, and the download source under Advanced." width="515">
 </p>
 
 **Settings → Local Image Generator**:

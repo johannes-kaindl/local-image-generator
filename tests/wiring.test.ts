@@ -43,7 +43,7 @@ describe("main.ts", () => {
     expect(Object.keys(plugin.views)).toEqual([ID]);
     expect(plugin.commands.map((c: { id: string }) => c.id)).toEqual(["open"]);
     expect(plugin.settingTabs).toHaveLength(1);
-    expect(Object.keys(plugin.cliHandlers)).toEqual(["status", "history", "workflows", "check-server"].map((a) => `${ID}:${a}`));
+    expect(Object.keys(plugin.cliHandlers)).toEqual(["status", "history", "workflows", "check-server", "history-clear"].map((a) => `${ID}:${a}`));
     expect(plugin.api.apiVersion).toBe(1);
     expect(plugin.api.status().engine).toBe("playground");
   });
