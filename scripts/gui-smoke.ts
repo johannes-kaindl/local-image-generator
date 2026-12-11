@@ -3819,25 +3819,33 @@ async function runPlaygroundChecks(cdp: Cdp): Promise<void> {
   // --- 43. Settings: die Kurzbefehl-Name-Zeile erscheint NUR im playground-Modus ---------
   {
     const NAME = "43. Settings zeigen die Kurzbefehl-Name-Zeile nur im playground-Modus";
-    const zeileVorhanden = async (): Promise<boolean> => {
-      const vorhanden = await cdp.evaluate<boolean>(`
+    // Der Name der Zeile kommt aus der laufenden Definition, gesucht über den Settings-Schlüssel: die Zeile ist seit
+    // 2026-12 die Kit-Zeile (`shortcutNameDefinition`), ihr Text steht im Kit, der App-String `settings.playground.name`
+    // ist weg. Der Treiber fragte weiter nach ihm und verglich gegen den rohen Schlüssel (Falsch-Rot seit der Umstellung).
+    const zeile = async (bekannt: string | null): Promise<{ name: string | null; imDom: boolean }> => {
+      const r = await cdp.evaluate<{ name: string | null; imDom: boolean }>(`
         app.setting.open();
         app.setting.openTabById(${JSON.stringify(PLUGIN_ID)});
         await new Promise((r) => setTimeout(r, 300));
         if (app.setting.activeTab && typeof app.setting.activeTab.update === "function") app.setting.activeTab.update();
         await new Promise((r) => setTimeout(r, 300));
+        const flach = (l) => l.flatMap((d) => [d, ...flach(d.items ?? [])]);
+        const def = flach(app.setting.activeTab.getSettingDefinitions()).find((d) => d.control?.key === "playgroundShortcutName");
+        const name = def?.name ?? ${JSON.stringify(bekannt)};
         const namen = Array.from(app.setting.activeTab.containerEl.querySelectorAll(".setting-item-name")).map((el) => el.textContent.trim());
-        return namen.includes(${JSON.stringify(t("settings.playground.name"))});
+        return { name: def?.name ?? null, imDom: !!name && namen.includes(name) };
       `);
       await schliesseEinstellungen(cdp);
-      return vorhanden;
+      return r;
     };
-    const imPlaygroundModus = await zeileVorhanden();
+    const imPlaygroundModus = await zeile(null);
     await setzeModus("builtin");
-    const imBuiltinModus = await zeileVorhanden();
+    const imBuiltinModus = await zeile(imPlaygroundModus.name);
     await setzeModus("playground");
-    const ok = imPlaygroundModus && !imBuiltinModus;
-    record(NAME, ok, `playground: ${imPlaygroundModus ? "vorhanden" : "fehlt"} · builtin: ${imBuiltinModus ? "faelschlich vorhanden" : "korrekt weg"}`);
+    const da = imPlaygroundModus.name !== null && imPlaygroundModus.imDom;
+    const weg = imBuiltinModus.name === null && !imBuiltinModus.imDom;
+    const ok = da && weg;
+    record(NAME, ok, `playground: ${da ? `vorhanden („${imPlaygroundModus.name}“)` : "fehlt"} · builtin: ${weg ? "korrekt weg" : "faelschlich vorhanden"}`);
   }
 
   // --- 44. Fehlerpfad: leerer Kurzbefehl-Name meldet sich als Fehler, ein gesetzter Name
