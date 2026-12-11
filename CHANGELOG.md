@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.28.0] — 2026-12-11
+
 ### Added
 
 - CLI command `local-image-generator:history-clear delete` empties the generation history (`dry-run` reports how many entries); images and notes stay.
