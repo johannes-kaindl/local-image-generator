@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.145.0, src/apps/local-image-generator/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.148.0, src/apps/local-image-generator/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`local-image-generator:<name>`), under the contract of the kit (`cli-actions`).
 // Nothing here generates an image, loads a model or writes to the vault. All of them but `history-clear` only read;
 // `history-clear` empties the history the plugin keeps in its own data. Each action asks the same function the surface asks

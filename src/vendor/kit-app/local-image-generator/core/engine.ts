@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.145.0, src/apps/local-image-generator/core/engine.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.148.0, src/apps/local-image-generator/core/engine.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // zurueckgeholt aus local-image-generator@0.4.4, 2026-08-19
 // sd-turbo-Pipeline: tokenize → text_encoder → UNet-Loop (Euler-Ancestral,
 // guidance 1.0) → VAE-Decode → RGBA. Sessions/Tensoren sind injiziert (OrtValue ist

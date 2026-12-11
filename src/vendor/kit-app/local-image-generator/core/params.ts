@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.145.0, src/apps/local-image-generator/core/params.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.148.0, src/apps/local-image-generator/core/params.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { backendCapabilities, toBackendContext, CFG, DEFAULT_SIZE, DENOISING, type ComfyTask, type SizeOption } from "./generation";
 import type { BuiltinModelId } from "./model-manifest";
 import { isoStamp } from "./filename";

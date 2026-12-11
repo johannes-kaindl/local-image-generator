@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.145.0, src/apps/local-image-generator/obsidian/png.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.148.0, src/apps/local-image-generator/obsidian/png.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { Crop } from "../../../kit/crop";
 import { bytesToBase64 } from "../../../kit/data-url";
 import { drawCroppedImage } from "../../../kit-obsidian/image-crop";

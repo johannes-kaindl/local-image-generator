@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.145.0, src/apps/local-image-generator/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.148.0, src/apps/local-image-generator/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Das Stylesheet des Local Image Generators: nur Theme-Variablen (UI-STANDARD §3). Das Plugin erzeugt daraus mit den Kit-Konstanten seine `styles.css` (Store-Artefakt);
  *  die Reihenfolge ist Teil des Verhaltens: LOCAL_IMAGE_GENERATOR_CSS, HUB_CSS, …_PANEL_CSS, CROP_MODAL_CSS, SEGMENTED_CONTROL_CSS, …_COMFY_CSS, STATUS_INDICATOR_CSS, MODEL_ROW_CSS, …_HIDDEN_CSS. Dazu gehören für den Einstellungs-Tab (Runde 2) `NAMED_LIST_SETTINGS_CSS` und `SETTINGS_OVERVIEW_CSS` aus dem Kit: das Plugin setzt sie beim Zusammenbauen ein. */
 

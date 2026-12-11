@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.145.0, src/apps/local-image-generator/core/pipeline/f16.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.148.0, src/apps/local-image-generator/core/pipeline/f16.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // zurueckgeholt aus local-image-generator@0.4.4, 2026-08-19
 // f32↔f16-Konvertierung über DataView-Bit-Tricks — die fp16-ONNX-Tensoren sind
 // Uint16Array; JS-seitige Mathematik läuft in f32.

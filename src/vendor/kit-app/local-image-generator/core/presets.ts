@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.145.0, src/apps/local-image-generator/core/presets.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.148.0, src/apps/local-image-generator/core/presets.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Stil-Presets — pure. Das Prompt-Textfeld ist die EINZIGE Wahrheit; der
 // Chip-Zustand wird über presetActive daraus abgeleitet und nie parallel geführt. Entfernt
 // der Nutzer den Suffix von Hand, geht der Chip dadurch von selbst aus.

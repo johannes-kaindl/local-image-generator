@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.145.0, src/testing/obsidian-mock.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.148.0, src/testing/obsidian-mock.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Self-contained Obsidian test double for obsidian-kit.
 // - Zero external imports (NOT from "obsidian", NOT from "vitest").
 // - Consumed via vitest `resolve.alias` as a drop-in for `import ... from "obsidian"`,
@@ -110,6 +110,8 @@ export function makeFakeEl(tagName = "DIV"): any {
 
   const el: any = {
     children,
+    /** Wie ein Knoten ohne Dokument. Der Wächter aus code-kit (`emptiedForObjects`, ab 0.122.0) liest `ownerDocument.defaultView` und wirft bei `undefined`. */
+    ownerDocument: null,
     style,
     dataset: {} as Record<string, string>,
     className: "",

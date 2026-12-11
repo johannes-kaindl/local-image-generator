@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.145.0, src/apps/local-image-generator/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.148.0, src/apps/local-image-generator/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Settings (UI-STANDARD §5): Server, Ausgabe, Presets, plus ein einmaliger Legacy-Cache-
 // Aufräumer für Bestandsinstallationen.
 //
@@ -216,7 +216,7 @@ export class LigSettingTab extends PluginSettingTab {
         kind: "fach",
         name: t("settings.presets.heading"),
         desc: t("settings.areaPresetsDesc"),
-        items: [{ desc: t("settings.presets.desc") } as unknown as SettingDefinitionItem, this.presetList()],
+        items: [explainRow(t("settings.presets.desc")), this.presetList()],
       },
       {
         kind: "advanced",
@@ -533,6 +533,12 @@ export class LigSettingTab extends PluginSettingTab {
     this.renderedMode = null;
     super.hide();
   }
+}
+
+/** Eine Erklärzeile ohne Eingabefeld. `name` ist Pflicht, auch leer: Obsidians Suchindex ruft `name.toLowerCase()` auf jeder Zeile; ohne ihn
+ *  warf JEDE Einstellungssuche, auch nach Kern-Einstellungen. Und ohne `render` zeichnet Obsidian die Zeile nicht (beides gemessen 1.15.1). */
+function explainRow(desc: string): SettingDefinitionItem {
+  return { name: "", desc, searchable: false, render: (setting) => { setting.setName("").setDesc(desc); } };
 }
 
 /** Zustand der eingebauten Engine als Zustand der Kit-Zeile; der Text daneben ist derselbe wie in der Panel-Statuszeile. */

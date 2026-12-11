@@ -7,10 +7,15 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 
 - CLI command `local-image-generator:history-clear delete` empties the generation history (`dry-run` reports how many entries); images and notes stay.
+- A *Request a feature* button in the help line of the settings page opens a new GitHub issue.
 
 ### Changed
 
 - Internal cleanup of the model download code and unused styles; downloaded models stay valid.
+
+### Fixed
+
+- Obsidian's settings search works again while the plugin is enabled (a settings row without a name made every search fail), and the description under Styles is now shown.
 
 ## [0.27.0] — 2026-12-06
 
