@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.148.0, src/apps/local-image-generator/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.152.0, src/apps/local-image-generator/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Settings (UI-STANDARD §5): Server, Ausgabe, Presets, plus ein einmaliger Legacy-Cache-
 // Aufräumer für Bestandsinstallationen.
 //
@@ -199,16 +199,8 @@ export class LigSettingTab extends PluginSettingTab {
           {
             name: t("settings.defaultSteps"),
             desc: t("settings.defaultStepsDesc"),
-            // displayFormat ersetzt das ab 1.13 deprecated setDynamicTooltip(): ab 1.13 zeigt
-            // der Host den Wert damit inline, der Fallback-Walker hängt ihn an den Namen.
-            control: {
-              type: "slider",
-              key: "defaultSteps",
-              min: STEPS.min,
-              max: STEPS.max,
-              step: 1,
-              displayFormat: (v: number) => String(v),
-            },
+            // Zahlenfeld statt Schieber (UI-STANDARD §8: über etwa 20 Stufen).
+            control: { type: "number", key: "defaultSteps", min: STEPS.min, max: STEPS.max, step: 1, defaultValue: STEPS.default },
           },
         ],
       },
@@ -311,6 +303,12 @@ export class LigSettingTab extends PluginSettingTab {
     if (rejected) {
       this.host.settings = { ...this.host.settings, assetBaseUrl: before.assetBaseUrl };
       new Notice(t("settings.assetBaseUrl.rejected"));
+    }
+    // Ein Zahlenfeld liefert auch Ungültiges (2.5): der alte Stand bleibt, statt auf den Default zu fallen. Gemessen an Obsidian 1.15.1:
+    // Werte außerhalb min/max reicht Obsidian nicht durch, ein geleertes Feld liefert den defaultValue.
+    // Ohne Meldung und ohne Neuzeichnen, der Nutzer tippt gerade.
+    if (key === "defaultSteps" && this.host.settings.defaultSteps !== clean) {
+      this.host.settings = { ...this.host.settings, defaultSteps: before.defaultSteps };
     }
     await this.host.saveSettings();
     if (rejected) this.update();

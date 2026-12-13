@@ -1,4 +1,5 @@
-// vendored from obsidian-kit@0.148.0, src/apps/local-image-generator/core/filename.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.152.0, src/apps/local-image-generator/core/filename.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { applyPolicy, DEFAULT_FILENAME_POLICY } from "../../../kit/filename-policy";
 import { localFileStamp, localIso } from "../../../kit/local-stamp";
 import { baseName, splitFileName } from "../../../kit/rel-path";
 import type { GenParams } from "./viewmodel";
@@ -9,17 +10,17 @@ export function buildImageFilename(d: Date, seed: number): string {
 
 // Notiz-Dateiname: "<Prompt-Slug, max 60> - <seed>.md", nach Jays
 // handgebautem Vorbild aus dem Smoke-Test ("Apple - Sumi-e painting - 199801046.md").
-const FORBIDDEN = /[[\]#^|/\\:*?"<>]/g;
 const SLUG_MAX = 60;
 
+/** Prompt oder Quellname als ein Namenssegment nach der Standard-Richtlinie (code-kit `filename-policy`), "" wenn nichts
+ *  Lesbares übrig bleibt. Art `folder`: das Segment hat keine Endung, ein Punkt im Text („f1.4“) ist keine. */
+function segmentOf(text: string): string {
+  const r = applyPolicy(text.replace(/\s+/g, " "), DEFAULT_FILENAME_POLICY, "folder");
+  return r.hits.some((h) => h.rule === "empty") || /^[-_ —]*$/.test(r.name) ? "" : r.name;
+}
+
 export function buildNoteFilename(prompt: string, seed: number): string {
-  const slug = prompt
-    .replace(FORBIDDEN, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, SLUG_MAX)
-    .replace(/^\.+/, "") // führender Punkt = versteckte Datei
-    .trim();
+  const slug = segmentOf(prompt).slice(0, SLUG_MAX).trim();
   return slug === "" ? `lig-${seed}.md` : `${slug} - ${seed}.md`;
 }
 
@@ -32,7 +33,7 @@ export function isoStamp(d: Date): string {
 /** Stamm der Quelldatei fuer ein Hochskalieren, oder null ohne benennbare Quelle (API-Bytes). */
 function upscaleStem(p: GenParams): string | null {
   if (p.initImage === null) return null;
-  const stem = splitFileName(baseName(p.initImage)).stem.replace(FORBIDDEN, " ").trim();
+  const stem = segmentOf(splitFileName(baseName(p.initImage)).stem);
   return stem === "" ? null : `${stem}-upscale`;
 }
 

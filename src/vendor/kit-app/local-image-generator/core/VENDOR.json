@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.148.0",
-  "sha": "74a644a",
+  "version": "0.152.0",
+  "sha": "ba792f8",
   "vendored": "engine.ts, engine-errors.ts, engine-sdxl.ts, filename.ts, generation.ts, history.ts, model-manifest.ts, note.ts, params.ts, plugin-api.ts, presets.ts, resolve-endpoint.ts, settings.ts, txt2img.ts, viewmodel.ts",
   "license": "AGPL-3.0-or-later"
 }

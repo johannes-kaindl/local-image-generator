@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- New file names (image notes and upscaled images) follow the shared naming rules.
+- Default steps in the settings is a number field instead of a slider.
+
+### Fixed
+
+- The vault root works as workflow folder.
+
 ## [0.28.0] — 2026-12-11
 
 ### Added

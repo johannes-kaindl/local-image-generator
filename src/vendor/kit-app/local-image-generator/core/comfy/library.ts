@@ -1,9 +1,10 @@
-// vendored from obsidian-kit@0.148.0, src/apps/local-image-generator/core/comfy/library.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.152.0, src/apps/local-image-generator/core/comfy/library.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Workflow-Bibliothek: die Workflows eines Vault-Ordners samt Rolle. Pure — der Wirt (main.ts) liest den Ordner und
 // übergibt Pfad und Inhalt; hier wird nur geurteilt, damit Ordnerzustände ohne Vault testbar bleiben.
 //
 // Die Auswahl je Rolle ist ein Dateiname. Fehlt die gewählte Datei oder ist sie ungültig, gilt die erste gültige der
 // Rolle (Sortierung nach Dateiname): ein gelöschter Workflow lässt die Stellung bedienbar, statt sie still zu sperren.
+import { joinVaultPath, normalizeVaultDir } from "../../../../kit/vault-path";
 import { baseName } from "../../../../kit/rel-path";
 import { classifyWorkflow, type Classified, type RoleError, type WorkflowRole } from "./workflow";
 
@@ -39,12 +40,13 @@ function displayName(file: string): string {
 /** `files` ist der Ordnerinhalt (beliebige Tiefe, beliebige Endungen; gezählt werden nur direkte `.json`-Kinder) oder
  *  null, wenn der Ordner fehlt. */
 export function libraryFrom(folder: string, files: { path: string; raw: string }[] | null): LibraryState {
-  const dir = folder.trim().replace(/\/+$/, "");
-  if (dir === "") return { kind: "unconfigured" };
+  // Leer heißt „nicht gesetzt“, „/“ die Vault-Wurzel (so schreibt es die Migration des alten Einzelpfads).
+  if (folder.trim() === "") return { kind: "unconfigured" };
+  const dir = normalizeVaultDir(folder.trim());
   if (files === null) return { kind: "missing", folder: dir };
   const entries: LibraryEntry[] = [];
   for (const f of files) {
-    if (f.path !== `${dir}/${baseName(f.path)}` || !f.path.endsWith(".json")) continue;
+    if (f.path !== joinVaultPath(dir, baseName(f.path)) || !f.path.endsWith(".json")) continue;
     const file = baseName(f.path);
     let classified: LibraryEntry["classified"];
     try {
