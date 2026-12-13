@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.28.1] — 2026-12-13
+
 ### Changed
 
 - New file names (image notes and upscaled images) follow the shared naming rules.
