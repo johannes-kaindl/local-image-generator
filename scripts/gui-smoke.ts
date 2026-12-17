@@ -57,6 +57,7 @@
  * ```bash
  * npm run smoke:gui -- --port <port> --vault <name>
  * npm run smoke:gui -- --port <port> --vault <name> --steps 8 --keep
+ * npm run smoke:gui -- --port <port> --vault <name> --endpoint http://127.0.0.1:7861   # Endpunkt und Modus selbst setzen (ohne Angabe: Eintrag der Settings, sonst der Mock auf 7861)
  * npm run smoke:gui -- --port <port> --vault <name> --builtin                # + Punkte 13–16, 20–25 (eingebaute Engine)
  *
  * Punkt 17 (modusabhängige Regler, gerendert gemessen) läuft in JEDEM Lauf — er braucht weder
@@ -79,6 +80,7 @@ import { join } from "node:path";
 // sechs Repos. Fehlt das Dach (fremder Checkout), bricht esbuild beim Auflösen ab — das
 // ist die gewollte Meldung. Was ihr fehlt, wird DORT ergänzt, nicht hier nachgebaut.
 import { Cdp, attachTo, beimAbbruch, bereiteInstanzVor, entferneFakeManager, istAbgebrochen, installFakeManager, klicke, rechtsklickMenue, requireVisible, schliesseEinstellungen, schliesseMenue } from "../../tools/obsidian-cdp/cdp.js";
+import { waehleEndpoint } from "./smoke-endpoint";
 import { createBilanz, parseArgs, runDriver, type KlickModusArgs } from "../../tools/obsidian-cdp/bilanz.js";
 import { warteBis } from "../../tools/obsidian-cdp/warten.js";
 // Der Build-Guard liegt ebenfalls zentral: `requireEigenerBuild` bricht ab, wenn der Build im
@@ -4081,12 +4083,25 @@ async function main(): Promise<void> {
     // verschleiert. Dieselbe Lesson, die dieser Treiber zwanzig Zeilen weiter oben selbst
     // zitiert: den Pruefling HERSTELLEN, dann messen — das gilt fuer seine Einstellungen genauso
     // wie fuer seinen Code (Nachlese 0.9.0).
-    const endpoint = (
+    // Seit Welle 48 stellt der Treiber Endpunkt und Modus selbst her (Task „GUI-Smoke bricht nach frischem Setup ab“): `--endpoint <url>`
+    // gewinnt, ein Eintrag aus den Settings bleibt, ohne beides gilt der Mock auf 7861 (`node scripts/mock-a1111.mjs`).
+    const wahl = waehleEndpoint(
+      flag("endpoint"),
       await cdp.evaluate<string>(`
         return app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]?.settings?.endpoint ?? "";
-      `)
-    ).trim();
-    if (endpoint === "") throw new Error("Kein Server-Endpunkt in den Plugin-Settings — erst in den Settings eintragen.");
+      `),
+    );
+    const endpoint = wahl.endpoint;
+    if (wahl.einrichten) {
+      await cdp.evaluate(`
+        const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
+        p.settings.endpoint = ${JSON.stringify(endpoint)};
+        await p.saveSettings();
+        if (p.settings.engine !== "server") await p.setEngine("server");
+        return true;
+      `);
+      console.log(`Endpunkt gesetzt: ${endpoint} (Modus Server)`);
+    }
 
     // Die Sprache des Wirts übernehmen, damit die Label-Vergleiche unten gegen genau die
     // Strings laufen, die der Renderer rendert. Die Strings kommen aus src/ — derselben
