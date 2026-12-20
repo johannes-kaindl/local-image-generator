@@ -1,12 +1,17 @@
 // node --test tools/vault-abgleich.test.mjs — gegen ein Wegwerf-Wurzelverzeichnis, nie gegen echte Vaults.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { abgleich, ladeConfig } from "./vault-abgleich.mjs";
+
+// Alle Wegwerf-Ordner in einen Sammelordner, der beim Prozessende verschwindet (mkdtempSync räumt nie selbst auf).
+const SAMMEL = mkdtempSync(join(tmpdir(), "lig-tests-"));
+process.env.TMPDIR = SAMMEL;
+process.on("exit", () => rmSync(SAMMEL, { recursive: true, force: true }));
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 const EXAMPLE = join(REPO, "comfy", "reference-config.example.json");
