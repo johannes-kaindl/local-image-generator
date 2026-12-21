@@ -59,9 +59,9 @@ import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { argv, cwd, env, exit } from "node:process";
 
-import { Cdp, attachTo, bereiteInstanzVor, openExisting, schliesseEinstellungen, setPluginSetting } from "../../../tools/obsidian-cdp/cdp.js";
-import { boxAround, capture, setWindowSize, withMetrics, writeShot } from "../../../tools/obsidian-cdp/shot.js";
-import { buildVault, stagingVaultDir } from "../../../tools/obsidian-cdp/vault.js";
+import { Cdp, attachTo, bereiteInstanzVor, openExisting, schliesseEinstellungen, setPluginSetting } from "../../tools/obsidian-cdp/cdp.js";
+import { boxAround, capture, setWindowSize, withMetrics, writeShot } from "../../tools/obsidian-cdp/shot.js";
+import { buildVault, stagingVaultDir } from "../../tools/obsidian-cdp/vault.js";
 
 const PLUGIN_ID = "local-image-generator";
 const REPO_NAME = "local-image-generator";
