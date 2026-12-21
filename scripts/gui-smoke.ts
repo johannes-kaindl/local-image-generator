@@ -3,7 +3,7 @@
  * Obsidian statt von Hand.
  *
  * Herkunft: CDP-Brücke (Klasse `Cdp`, `waitFor`, `record`) unverändert vendored aus
- * `obsidian-plugins/3d-codeblocks/scripts/gui-smoke.ts` (Skill `gui-smoke-setup`, n=2).
+ * `obsidian-plugins/repos/3d-codeblocks/scripts/gui-smoke.ts` (Skill `gui-smoke-setup`, n=2).
  * Sie trägt teuer erkaufte Details — Fenster-Auswahl per Vault-Titel, Fokus-Erzwingung,
  * Renderer-Ausnahmen durchreichen. Alles ab „Prüfpunkte" ist plugin-eigen.
  *
@@ -79,14 +79,14 @@ import { join } from "node:path";
 // importiert, nicht vendored: sie ist plugin-neutral und lief zuvor byte-identisch in
 // sechs Repos. Fehlt das Dach (fremder Checkout), bricht esbuild beim Auflösen ab — das
 // ist die gewollte Meldung. Was ihr fehlt, wird DORT ergänzt, nicht hier nachgebaut.
-import { Cdp, attachTo, beimAbbruch, bereiteInstanzVor, entferneFakeManager, istAbgebrochen, installFakeManager, klicke, rechtsklickMenue, requireVisible, schliesseEinstellungen, schliesseMenue } from "../../tools/obsidian-cdp/cdp.js";
+import { Cdp, attachTo, beimAbbruch, bereiteInstanzVor, entferneFakeManager, istAbgebrochen, installFakeManager, klicke, rechtsklickMenue, requireVisible, schliesseEinstellungen, schliesseMenue } from "../../../tools/obsidian-cdp/cdp.js";
 import { waehleEndpoint } from "./smoke-endpoint";
-import { createBilanz, parseArgs, runDriver, type KlickModusArgs } from "../../tools/obsidian-cdp/bilanz.js";
-import { warteBis } from "../../tools/obsidian-cdp/warten.js";
+import { createBilanz, parseArgs, runDriver, type KlickModusArgs } from "../../../tools/obsidian-cdp/bilanz.js";
+import { warteBis } from "../../../tools/obsidian-cdp/warten.js";
 // Der Build-Guard liegt ebenfalls zentral: `requireEigenerBuild` bricht ab, wenn der Build im
 // Vault nachweislich nicht der gebaute Repo-Stand ist, und WARNT nur, wo er nichts in der Hand
 // hat (fehlender Vergleichsstand) — eine fehlende Umgebung ist kein Befund (CORE-TEST-02 g).
-import { buildHerkunft, requireEigenerBuild } from "../../tools/obsidian-cdp/vault.js";
+import { buildHerkunft, requireEigenerBuild } from "../../../tools/obsidian-cdp/vault.js";
 import { DENOISING, SIZES, STEPS } from "../src/vendor/kit-app/local-image-generator/core/generation";
 import { BUILTIN_MODELS, DEFAULT_BUILTIN_MODEL_ID, RUNTIME_WASM, assetsFor, cacheKey, filesFor, setEngineAssets, type BuiltinModelId } from "../src/vendor/kit-app/local-image-generator/core/model-manifest";
 import { sumBytes } from "../src/vendor/kit/asset-bytes";
