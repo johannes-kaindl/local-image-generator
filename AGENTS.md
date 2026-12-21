@@ -2,7 +2,7 @@
 
 Conventions for AI assistants working in this repo.
 
-> **Workspace-Standards (maintainer-lokal):** Die verbindliche Leitkonvention steht in `_docs/CONVENTIONS.md` im Multi-Projekt-Workspace des Maintainers, ../../workspace/_docs relativ zu diesem Repo — nicht Teil dieses Repos, ignorieren falls im Klon nicht vorhanden. Modell comply-or-explain.
+> **Workspace-Standards (maintainer-lokal):** Die verbindliche Leitkonvention steht in `_docs/CONVENTIONS.md` im Multi-Projekt-Workspace des Maintainers, ../../../workspace/_docs relativ zu diesem Repo — nicht Teil dieses Repos, ignorieren falls im Klon nicht vorhanden. Modell comply-or-explain.
 
 ## What this is
 
@@ -24,7 +24,7 @@ Desktop und mobil (`isDesktopOnly: false`; mobil geht nur Image Playground, die 
 - **Commit style:** Conventional Commits (deutsch), AI-Commits mit Co-Authored-By-Trailer.
 - **Deploy (lokal):** `OBSIDIAN_PLUGIN_DIR=<vault>/.obsidian/plugins/local-image-generator npm run deploy` — ⚠️ **`npm run deploy` ist kein Reload.** Obsidian laedt die kopierte `main.js` erst beim Aktivieren des Plugins; ein laufendes Fenster misst sonst den Stand von seinem letzten Start, und die Manifest-Version verraet den Unterschied nicht. Wer von Hand prueft: Plugin aus- und einschalten (`scripts/gui-smoke.ts` laedt es selbst neu).
 - **Nie von Hand:** `styles.css` (nur `npm run styles`, nach jedem Neu-Vendoring), `src/vendor/**` (nur `sh tools/sync-kit.sh`, Pins in `tools/kit-sync.json`) und `src/core/engine-manifest.generated.ts` (nur `npm run assets`).
-- **Dach-Regeln gelten:** Kit-first (`../AGENTS.md`, `../REGISTRY.md`), UI-STANDARD (`../UI-STANDARD.md`).
+- **Dach-Regeln gelten:** Kit-first (`../../AGENTS.md`, `../../REGISTRY.md`), UI-STANDARD (`../../UI-STANDARD.md`).
 
 ## UI-Abweichungen
 
@@ -43,16 +43,16 @@ Keine Abweichung von einem §8-Baustein. Das `CropModal` ist seit Welle 25 der K
 - Bevor du img2img, die Vorlage, den Denoise-Regler oder den Ausschnitt (`initCrop`) anfasst: `.claude/rules/img2img.md`.
 - Bevor du `src/vendor/kit-app/local-image-generator/core/comfy/` oder den Workflow-Weg änderst: `.claude/rules/comfy.md`; für den Server-Modus (`src/vendor/kit-app/local-image-generator/obsidian/http.ts`, `src/vendor/kit-app/local-image-generator/core/txt2img.ts`): `.claude/rules/server-backend.md`.
 - Bevor du `src/vendor/kit-app/local-image-generator/obsidian/app.ts`, `src/vendor/kit-app/local-image-generator/core/viewmodel.ts` oder die Endpunkt-Auflösung änderst, oder einen weiteren Backend-Modus einführst: `.claude/rules/modi-und-main.md` (die Liste der Stellen, an denen `tsc` einen neuen Modus nicht meldet).
-- Bevor du `styles.css`, den Settings-Tab oder den Hub änderst: `.claude/rules/panel-und-css.md`; zusätzlich im Dach `../.claude/rules/store-css.md` und `../UI-STANDARD.md`.
-- Bevor du `scripts/gui-smoke.ts`, `scripts/shots.ts` oder einen Mock änderst: `.claude/rules/smoke-treiber.md`, `docs/SMOKE.md` und die Dach-Regeln `../.claude/rules/gui-smoke-treiber.md`, `../.claude/rules/obsidian-instanz.md`, `../.claude/rules/cdp-lock.md`, `../.claude/rules/staging-vaults.md`.
+- Bevor du `styles.css`, den Settings-Tab oder den Hub änderst: `.claude/rules/panel-und-css.md`; zusätzlich im Dach `../../.claude/rules/store-css.md` und `../../UI-STANDARD.md`.
+- Bevor du `scripts/gui-smoke.ts`, `scripts/shots.ts` oder einen Mock änderst: `.claude/rules/smoke-treiber.md`, `docs/SMOKE.md` und die Dach-Regeln `../../.claude/rules/gui-smoke-treiber.md`, `../../.claude/rules/obsidian-instanz.md`, `../../.claude/rules/cdp-lock.md`, `../../.claude/rules/staging-vaults.md`.
 - Bevor du `tools/kit-sync.json` oder etwas unter `src/vendor/` änderst (nie von Hand, `sh tools/sync-kit.sh`): `.claude/rules/vendoring.md`.
-- Vor einem Release, einer Store-Einreichung oder einem Rescan: Dach `../.claude/rules/release-und-store.md`, Skills `plugin-release-setup` und `store-rescan`; `npm run release` fährt der Master (Minions melden „release-reif“).
+- Vor einem Release, einer Store-Einreichung oder einem Rescan: Dach `../../.claude/rules/release-und-store.md`, Skills `plugin-release-setup` und `store-rescan`; `npm run release` fährt der Master (Minions melden „release-reif“).
 - Bevor du den Aufbau (Backends, Module, Vendoring-Ordner) nachschlägst: `docs/internal/architecture.md`.
 - Bevor du eine Altentscheidung übernimmst (HF-Namespace, Store-Wertung, Vertrieb): `docs/internal/decisions.md`.
 
 ## Memory
 
-- **Cockpit (SSOT):** `$VAULT/25_Coding/local-image-generator/` (Hub, `_Tasks`, `_Log`, Handover; maintainer-lokal). Seit 2026-07-16 leben Specs, Pläne und Task-Reports im Cockpit unter `_SDD/` (CORE-META-14), weil sie Arbeitskontext tragen (Vault-Pfade, Schwester-Repo-Interna), der in einem public Repo niemandem nützt; `docs/superpowers/` gibt es im Repo nicht mehr, nichts Neues dort ablegen. Das Repo behält die Design-Essenz in `docs/internal/` und in `CHANGELOG.md`.
+- **Cockpit (SSOT):** `$VAULT/25_Coding/obsidian-plugins/local-image-generator/` (Hub, `_Tasks`, `_Log`, Handover; maintainer-lokal). Seit 2026-07-16 leben Specs, Pläne und Task-Reports im Cockpit unter `_SDD/` (CORE-META-14), weil sie Arbeitskontext tragen (Vault-Pfade, Schwester-Repo-Interna), der in einem public Repo niemandem nützt; `docs/superpowers/` gibt es im Repo nicht mehr, nichts Neues dort ablegen. Das Repo behält die Design-Essenz in `docs/internal/` und in `CHANGELOG.md`.
 - **Memory:** Projekt-Memory unter `~/.claude/projects/<slug>/memory/` (Zeiger-Schicht).
 - **Nie im Repo:** absolute Pfade außerhalb des Repos (`/Users/…`, Vault-Pfade), Platzhalter nutzen (`$VAULT/…`, `~/…`, repo-relativ). Herkunftsnachweise als Repo-Name + `Datei:Zeile` sind dagegen erwünscht. Gate: `scripts/check-no-abs-paths.mjs` (Teil von `npm test`).
 
