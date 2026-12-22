@@ -22,6 +22,9 @@ const SOURCES = [
   [`${KIT}/setting-status.ts`, "SETTING_STATUS_CSS"],
   [`${KIT}/prompt-text.ts`, "PROMPT_TEXT_CSS"],
   [`${KIT}/model-row.ts`, "MODEL_ROW_CSS"],
+  // Skizzen-Fenster hinter dem Knopf „Sketch…" (DrawPad nicht installiert oder nicht bereit).
+  [`${KIT}/sketch-surface.ts`, "SKETCH_SURFACE_CSS"],
+  [`${KIT}/sketch-modal.ts`, "SKETCH_MODAL_CSS"],
   [APP, "LOCAL_IMAGE_GENERATOR_HIDDEN_CSS"],
 ];
 
