@@ -1,8 +1,9 @@
-// vendored from obsidian-kit@0.152.0, src/apps/local-image-generator/obsidian/local-engine.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/local-image-generator/obsidian/local-engine.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Eingebautes Backend: SD-Turbo im Renderer über onnxruntime-web/WebGPU.
 // Implementiert dasselbe ImageBackend wie der A1111Client — der Router in main.ts sieht keinen
 // Unterschied. Alles Schwere ist injiziert (Store, Session-Fabrik, Runtime-Init, GPU-Check,
 // PNG-Encoder), damit die Ladeschritte in Node testbar sind. Kein obsidian-Import nötig.
+import { baseName } from "../../../kit/rel-path";
 import type { Crop } from "../../../kit/crop";
 import { SdTurboEngine, type BuiltinEngine, type Session } from "../core/engine";
 import { SdxlTurboEngine } from "../core/engine-sdxl";
@@ -196,7 +197,7 @@ export class LocalEngineBackend implements ImageBackend {
       // eine tote Verzweigung, die aussieht, als gaebe es einen Fall dafuer. Diese Form braucht
       // keine und ist fuer Pfade ohne "/" exakt dasselbe (lastIndexOf gibt -1, slice(0) den
       // ganzen String). ORT verlangt hier den reinen DATEINAMEN (AGENTS-Gotcha).
-      return { path: d.path.slice(d.path.lastIndexOf("/") + 1), data: bytes };
+      return { path: baseName(d.path), data: bytes };
     });
     // Wachhund: `deps.createSession()` bekommt hoechstens
     // `SESSION_BUILD_TIMEOUT_MS`, bevor der Aufruf als haengend gilt. Ein spaetes Aufloesen

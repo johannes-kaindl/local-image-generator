@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/apps/local-image-generator/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/local-image-generator/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Plugin-eigene UI-Chrome-Strings (Buttons, Settings, Notices). registerI18n() wird EINMALIG
 // im onload aufgerufen (vor addCommand/addSettingTab/addRibbonIcon/registerView), siehe
 // Vault-Cockpit `_SDD/2026-07-17-i18n-design.md` §2.
@@ -11,9 +11,9 @@
 import { defineStrings } from "../../kit/i18n";
 
 export const LOCAL_IMAGE_GENERATOR_STRINGS_EN: Record<string, string> = {
-  "cmd.open": "Open generator",
+  "cmd.open": "Open image generator",
 
-  "view.title": "Local Image Generator",
+  "view.title": "Image generator",
   "view.tabGenerate": "Generate",
   "view.tabHistory": "History",
 
@@ -263,7 +263,7 @@ export const LOCAL_IMAGE_GENERATOR_STRINGS_EN: Record<string, string> = {
 export const LOCAL_IMAGE_GENERATOR_STRINGS_DE: Record<string, string> = {
   "cmd.open": "Bildgenerator öffnen",
 
-  "view.title": "Lokaler Bildgenerator",
+  "view.title": "Bildgenerator",
   "view.tabGenerate": "Generieren",
   "view.tabHistory": "Verlauf",
 

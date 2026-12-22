@@ -1,7 +1,7 @@
-// vendored from obsidian-kit@0.152.0, src/apps/local-image-generator/core/pipeline/f16.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// zurueckgeholt aus local-image-generator@0.4.4, 2026-08-19
-// f32↔f16-Konvertierung über DataView-Bit-Tricks — die fp16-ONNX-Tensoren sind
-// Uint16Array; JS-seitige Mathematik läuft in f32.
+// vendored from code-kit@0.131.0, src/ts/pure/float16.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// New in code-kit (Welle 48, E28), from local-image-generator `core/pipeline/f16.ts` (obsidian-kit `src/apps/`): f32 <-> f16 by
+// DataView bit handling. fp16 tensors travel as `Uint16Array` raw bits while the arithmetic in JS runs in f32.
+
 const buf = new ArrayBuffer(4);
 const dv = new DataView(buf);
 
@@ -11,11 +11,11 @@ export function f32ToF16(x: number): number {
   const sign = (bits >>> 16) & 0x8000;
   const exp = (bits >>> 23) & 0xff;
   let mant = bits & 0x7fffff;
-  if (exp === 0xff) return sign | 0x7c00 | (mant ? 0x200 : 0); // Inf/NaN
+  if (exp === 0xff) return sign | 0x7c00 | (mant ? 0x200 : 0); // Inf, NaN
   const e = exp - 127 + 15;
-  if (e >= 0x1f) return sign | 0x7c00; // Überlauf → Inf
+  if (e >= 0x1f) return sign | 0x7c00; // overflow to Inf
   if (e <= 0) {
-    if (e < -10) return sign; // → 0
+    if (e < -10) return sign; // to zero
     mant |= 0x800000;
     const shift = 14 - e;
     const half = (mant >> shift) + ((mant >> (shift - 1)) & 1); // round-to-nearest
@@ -33,7 +33,7 @@ export function f16ToF32(h: number): number {
   if (exp === 0) {
     if (mant === 0) bits = sign;
     else {
-      // subnormal → normalisieren
+      // subnormal: normalise
       let e = -1;
       let m = mant;
       do { e++; m <<= 1; } while ((m & 0x400) === 0);
@@ -50,12 +50,12 @@ export function f16ToF32(h: number): number {
 
 export function f32ArrayToF16(a: Float32Array): Uint16Array {
   const out = new Uint16Array(a.length);
-  for (let i = 0; i < a.length; i++) out[i] = f32ToF16(a[i]!);
+  for (let i = 0; i < a.length; i++) out[i] = f32ToF16(a[i] ?? 0);
   return out;
 }
 
 export function f16ArrayToF32(a: Uint16Array): Float32Array {
   const out = new Float32Array(a.length);
-  for (let i = 0; i < a.length; i++) out[i] = f16ToF32(a[i]!);
+  for (let i = 0; i < a.length; i++) out[i] = f16ToF32(a[i] ?? 0);
   return out;
 }

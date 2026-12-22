@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/apps/local-image-generator/obsidian/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/local-image-generator/obsidian/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die EINE View des Plugins (UI-STANDARD §1/§4): ein Tab-Hub. Der View selbst ist nur
 // die Hülle — Aufbau + Navigation liegen im Kit-Hub (buildHubInto), der Inhalt in den Panels.
 // Kennt weder Plugin noch Engine — nur den schmalen ViewHost.
@@ -8,7 +8,7 @@ import { getLang, t } from "../../../kit/i18n";
 import type { BuiltinModelId } from "../core/model-manifest";
 import type { PanelState } from "../core/viewmodel";
 import type { ComfyTask } from "../core/generation";
-import type { WorkflowRole } from "../core/comfy/workflow";
+import type { WorkflowRole } from "../../../kit/comfy-workflow";
 import { GeneratePanel } from "./generate-panel";
 import { HistoryPanel } from "./history-panel";
 import { buildHubInto, type HubController, type HubPanel, type TabId } from "./hub";

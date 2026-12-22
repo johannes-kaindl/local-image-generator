@@ -1,36 +1,18 @@
-// vendored from obsidian-kit@0.152.0, src/apps/local-image-generator/obsidian/model-store.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// Asset-Ablage über die Cache API: liegt im Electron-Profil AUSSERHALB des Vaults
-// (wird nie gesynct), überlebt Neustarts, Datei-Granularität beim Retry. Deps injizierbar → in Node
-// testbar. Kein obsidian-Import.
+// vendored from obsidian-kit@0.160.0, src/apps/local-image-generator/obsidian/model-store.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// Die Asset-Ablage des Plugins: Cache API im Electron-Profil, AUSSERHALB des Vaults. Die Mechanik (Streaming mit mitlaufender Prüfsumme, Abbruch, Stillstands-Frist, Migration alter
+// Schlüssel) ist code-kit `web/asset-store` (`AssetStore`); hier steht nur, was am Manifest dieses Plugins hängt: `cacheKey()` bleibt (Bestandsdownloads), nur HTTP 200 zählt
+// (ein 206 ist ein halber Bereich), und das Kit kennt jede Datei unter ihrem Manifest-Pfad (er steht so in Fortschritt und Fehlertexten). Kein obsidian-Import.
 //
-// Der Streaming-Kern je Datei (tee(): ein Zweig in cache.put, einer für Bytes/Fortschritt/Hash)
-// ist code-kit `web/cache-download::streamIntoCache`; Prüfsummen-Fehler, Abbruch und die Meldung
-// „asset not downloaded“ kommen aus `web/asset-store` und `pure/race-abort`.
-//
-// Die Klasse `AssetStore` aus `web/asset-store` ruft diese Datei nicht, weil jeder Unterschied am
-// Datenweg hängt:
-//  - Prüfsumme: `AssetStore` liest die abgelegte Datei danach ganz in einen ArrayBuffer und hasht
-//    den; die UNet-Datei hat rund 1,7 GB. Hier läuft der Hash beim Streamen mit, Speicher konstant.
-//  - HTTP-Status: hier gilt nur 200 (ein 206 ist ein halber Bereich), `AssetStore` nimmt `res.ok`.
-//  - Schlüssel: `cacheKey()` muss bleiben (Bestandsdownloads), samt Einmal-Migration
-//    `migrateLegacyKeys`, die `AssetStore` nicht kennt.
-//  - Fortschritt: das Panel zeigt Bytes je Datei und eine eigene Phase „verifying“.
-//
-// Transport ist `activeWindow.fetch` als Member-Access — PROF-OBS-12 erlaubt das genau für den Fall
-// „unvermeidbar": speicherkonstantes Streaming einer 1,7-GB-Datei in die Cache API geht nur mit
-// einem ReadableStream; XHR hielte die ganze Datei im Puffer. Globales `fetch` ist gebannt
-// (no-restricted-globals) und bleibt es. Der Store-Linter (npm run lint) hat 2026-08-19 bestätigt:
-// Member-Access ist sauber.
+// Transport ist `activeWindow.fetch` als Member-Access — PROF-OBS-12 erlaubt das genau für den Fall „unvermeidbar": speicherkonstantes Streaming einer 1,7-GB-Datei in die
+// Cache API geht nur mit einem ReadableStream. Globales `fetch` ist gebannt (no-restricted-globals) und bleibt es.
 import { assetUrl, cacheKey, legacyCacheKey, type AssetFile, type AssetKey } from "../core/model-manifest";
-import { streamIntoCache, type CacheLike } from "../../../kit/cache-download";
-import { AssetIntegrityError, verifyFailureMessage } from "../../../kit/asset-store";
-import { abortError, isAbortError } from "../../../kit/race-abort";
+import type { CacheLike } from "../../../kit/cache-download";
+import { AssetStore, type AssetProgress, type AssetSet } from "../../../kit/asset-store";
 import { Sha256 } from "../../../kit/sha256";
 
 export const ASSET_CACHE_NAME = "local-image-generator-assets";
 
-// Der Cache-API-Port kommt aus dem Kit-Modul und wird hier nur weitergereicht — das lokale
-// Interface war byte-gleich, und tests/model-store.test.ts importiert den Typ von hier.
+// Der Cache-API-Port kommt aus dem Kit-Modul und wird hier nur weitergereicht — tests/model-store.test.ts importiert den Typ von hier.
 export type { CacheLike };
 
 export interface StoreDeps {
@@ -42,15 +24,6 @@ export interface StoreDeps {
   /** Timer für die Stall-Frist: stellt `fn` in `ms` ms ein und liefert eine Cancel-Funktion.
    *  Default window.setTimeout/clearTimeout (Store-Regel prefer-window-timers). */
   timer?: (fn: () => void, ms: number) => () => void;
-}
-
-export interface DownloadProgress {
-  file: AssetFile;
-  fileIndex: number;
-  fileCount: number;
-  received: number;
-  total: number;
-  phase: "downloading" | "verifying";
 }
 
 const realDeps: StoreDeps = {
@@ -67,131 +40,67 @@ const DEFAULT_STALL_MS = 60_000;
 export class ModelStore {
   constructor(private readonly deps: StoreDeps = realDeps) {}
 
+  /** Der Kit-Speicher für genau diese Dateien. Kit-Schlüssel und Kit-Dateiname sind der Manifest-Pfad. */
+  private over(files: readonly AssetFile[], baseUrl = ""): { kit: AssetStore; set: AssetSet } {
+    const byPath = new Map(files.map((f) => [f.path, f]));
+    const own = (path: string): AssetFile => {
+      const f = byPath.get(path);
+      if (f === undefined) throw new Error(`unknown asset: ${path}`);
+      return f;
+    };
+    const kit = new AssetStore({
+      openCache: this.deps.openCache,
+      fetchFn: this.deps.fetchFn,
+      namespace: "lig-asset",
+      urlFor: (f) => assetUrl(baseUrl, own(f.fileName)),
+      keyFor: (f) => cacheKey(own(f.fileName)),
+      legacyKeysFor: (f) => [legacyCacheKey(own(f.fileName))],
+      createHasher: () => new Sha256(),
+      accept: (r) => r.status === 200,
+      // stallMs und timer wirken NUR zusammen: fehlt eines, prueft das Kit gar nicht auf Stillstand.
+      stallMs: this.deps.stallMs ?? DEFAULT_STALL_MS,
+      timer: this.deps.timer ?? realDeps.timer!,
+    });
+    const set: AssetSet = { id: "model", assets: files.map((f) => ({ key: f.path, fileName: f.path, bytes: f.bytes, sha256: f.sha256, license: "" })) };
+    return { kit, set };
+  }
+
   async cachedKeys(files: readonly AssetFile[]): Promise<AssetKey[]> {
-    const cache = await this.deps.openCache();
-    const keys: AssetKey[] = [];
-    for (const f of files) if (await cache.match(cacheKey(f))) keys.push(f.key);
-    return keys;
+    const { kit, set } = this.over(files);
+    const cached = new Set(await kit.cachedKeys(set));
+    return files.filter((f) => cached.has(f.path)).map((f) => f.key);
   }
 
   async isComplete(files: readonly AssetFile[]): Promise<boolean> {
     return (await this.cachedKeys(files)).length === files.length;
   }
 
-  /** Lädt alle noch fehlenden Dateien der Liste. Fertige Dateien bleiben bei Abbruch/Fehler im
-   *  Cache; die angefangene wird verworfen. Wirft einen AbortError (`isAbortError`), AssetIntegrityError (`fileName` ist der
-   *  Pfad im Manifest) oder Error. */
-  async download(
-    files: readonly AssetFile[],
-    baseUrl: string,
-    onProgress: (p: DownloadProgress) => void,
-    signal: AbortSignal,
-  ): Promise<void> {
-    const cache = await this.deps.openCache();
-    const cached = new Set(await this.cachedKeys(files));
-    const todo = files.filter((f) => !cached.has(f.key));
-    const fileCount = todo.length;
-    let fileIndex = 0;
-    for (const file of todo) {
-      fileIndex += 1;
-      const key = cacheKey(file);
-      try {
-        await this.downloadOne(cache, file, assetUrl(baseUrl, file), key, signal, (received, phase) =>
-          onProgress({ file, fileIndex, fileCount, received, total: file.bytes, phase }),
-        );
-      } catch (e) {
-        await cache.delete(key).catch(() => false);
-        if (signal.aborted || isAbortError(e)) throw abortError();
-        throw e;
-      }
-    }
-  }
-
-  private async downloadOne(
-    cache: CacheLike,
-    file: AssetFile,
-    url: string,
-    key: string,
-    signal: AbortSignal,
-    report: (received: number, phase: DownloadProgress["phase"]) => void,
-  ): Promise<void> {
-    const hasher = new Sha256();
-    const { received } = await streamIntoCache({
-      cache,
-      fetchFn: this.deps.fetchFn,
-      url,
-      key,
-      signal,
-      // Die Fehlertexte des Kit-Moduls nennen `label`, nicht die URL — die Tests matchen darauf.
-      label: file.path,
-      // Ein 206 ist hier kein Erfolg, sondern ein halber Bereich; der Kit-Default waere res.ok.
-      accept: (r) => r.status === 200,
-      abortError,
-      onChunk: (c) => hasher.update(c),
-      // Das Kit reicht als zweites Argument den content-length mit; die Gesamtanzeige haengt
-      // hier am Manifest (file.bytes), nicht am Header.
-      onProgress: (r) => report(r, "downloading"),
-      // stallMs und timer wirken NUR zusammen: fehlt eines, prueft das Kit gar nicht auf
-      // Stillstand. Beide Defaults werden deshalb hier aufgeloest, nicht dort.
-      stallMs: this.deps.stallMs ?? DEFAULT_STALL_MS,
-      timer: this.deps.timer ?? realDeps.timer!,
-      expectedBytes: file.bytes,
-    });
-    // Nach dem abgeschlossenen `put` (das steckt jetzt im Kit-Modul), nicht davor.
-    report(received, "verifying");
-    const actual = hasher.digestHex();
-    if (actual !== file.sha256) throw new AssetIntegrityError(file.path, file.sha256, actual);
-  }
-
-  private async matchOrThrow(file: AssetFile): Promise<Response> {
-    const cache = await this.deps.openCache();
-    const res = await cache.match(cacheKey(file));
-    if (!res) throw new Error(verifyFailureMessage({ ok: false, fileName: file.path, expected: file.sha256, actual: "" }));
-    return res;
+  /** Lädt alle noch fehlenden Dateien der Liste. Fertige Dateien bleiben bei Abbruch/Fehler im Cache; die angefangene wird verworfen. Wirft einen AbortError
+   *  (`isAbortError`), AssetIntegrityError (`fileName` ist der Pfad im Manifest) oder Error. */
+  async download(files: readonly AssetFile[], baseUrl: string, onProgress: (p: AssetProgress) => void, signal: AbortSignal): Promise<void> {
+    const { kit, set } = this.over(files, baseUrl);
+    await kit.download(set, onProgress, signal);
   }
 
   async getBuffer(file: AssetFile): Promise<ArrayBuffer> {
-    return (await this.matchOrThrow(file)).arrayBuffer();
+    const { kit, set } = this.over([file]);
+    return kit.getBuffer(set, file.path);
   }
 
   async getText(file: AssetFile): Promise<string> {
-    return (await this.matchOrThrow(file)).text();
+    const { kit, set } = this.over([file]);
+    return kit.getText(set, file.path);
   }
 
   async deleteAll(files: readonly AssetFile[]): Promise<void> {
-    const cache = await this.deps.openCache();
-    for (const f of files) await cache.delete(cacheKey(f));
+    const { kit, set } = this.over(files);
+    await kit.remove(set);
   }
 
-  /** Einmalige Cache-zu-Cache-Migration bestehender SD-Turbo-Downloads auf die
-   *  modell-qualifizierten Schluessel (`cacheKey()` qualifiziert seit 2026-08-24 mit dem
-   *  Modell). Ohne sie faende `isComplete()` die ~2,5 GB jeder
-   *  Bestandsinstallation nie wieder (`cachedKeys()` prueft nur noch den NEUEN Schluessel),
-   *  das Panel boete einen unnoetigen 2,5-GB-Neudownload an, und die alten Bytes blieben fuer
-   *  immer verwaist im Cache (`deleteAll()` kennt ebenfalls nur die neuen Schluessel).
-   *
-   *  Reine Cache-zu-Cache-Operation — `cache.match`/`put`/`delete`, KEIN `fetchFn`-Aufruf, kein
-   *  Byte ueber das Netz. Das haelt die strukturelle Zusage ein, dass `ModelStore.download()`
-   *  (aufgerufen einzig von `startDownload()`) der einzige Ladepfad bleibt: `getBuffer()`/
-   *  `getText()` gehen weiterhin ueber `matchOrThrow()`, das bei einem Fehltreffer wirft statt
-   *  zu laden — diese Methode aendert nur, UNTER WELCHEM SCHLUESSEL ein bereits vorhandener
-   *  Eintrag zu finden ist.
-   *
-   *  Idempotent: ein zweiter Aufruf findet unter dem neuen Schluessel bereits einen Treffer
-   *  (`if (await cache.match(newKey)) continue`) und tut nichts mehr. Fuer Dateien ohne
-   *  Modell-Praefix (aktuell nur `ort_wasm`) ist `legacyCacheKey(f) === cacheKey(f)` — der
-   *  erste Guard ueberspringt sie. */
+  /** Einmalige Cache-zu-Cache-Migration bestehender SD-Turbo-Downloads auf die modell-qualifizierten Schluessel (`cacheKey()` qualifiziert seit 2026-08-24 mit dem
+   *  Modell), ohne Netzzugriff. Ohne sie faende `isComplete()` die ~2,5 GB einer Bestandsinstallation nie wieder. Idempotent. */
   async migrateLegacyKeys(files: readonly AssetFile[]): Promise<void> {
-    const cache = await this.deps.openCache();
-    for (const f of files) {
-      const newKey = cacheKey(f);
-      const oldKey = legacyCacheKey(f);
-      if (oldKey === newKey) continue; // kein Modell-Praefix betroffen — nichts zu migrieren
-      if (await cache.match(newKey)) continue; // schon migriert oder frisch heruntergeladen
-      const res = await cache.match(oldKey);
-      if (!res) continue; // nie heruntergeladen — nichts zu migrieren
-      await cache.put(newKey, res);
-      await cache.delete(oldKey);
-    }
+    const { kit, set } = this.over(files);
+    await kit.migrateKeys(set);
   }
 }

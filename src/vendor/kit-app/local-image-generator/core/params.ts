@@ -1,11 +1,11 @@
-// vendored from obsidian-kit@0.152.0, src/apps/local-image-generator/core/params.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/local-image-generator/core/params.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { backendCapabilities, toBackendContext, CFG, DEFAULT_SIZE, DENOISING, type ComfyTask, type SizeOption } from "./generation";
 import type { BuiltinModelId } from "./model-manifest";
 import { isoStamp } from "./filename";
 import type { EngineChoice } from "./settings";
 import type { GenParams } from "./viewmodel";
 import { parseCrop } from "../../../kit/crop";
-import type { ActiveWorkflow } from "./comfy/library";
+import type { ActiveWorkflow } from "../../../kit/comfy-library";
 import { clampInt } from "../../../kit/num";
 
 /** Was ein Aufrufer wuenschen darf. Nur `prompt` ist Pflicht. */

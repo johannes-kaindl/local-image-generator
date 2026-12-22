@@ -1,12 +1,12 @@
-// vendored from obsidian-kit@0.152.0, src/apps/local-image-generator/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/local-image-generator/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Verdrahtung des Local Image Generators: EIN registerView, Command + Ribbon, Host-Implementierung fuer die
 // View. Aus local-image-generator@0.25.0 `src/main.ts` gehoben (Welle 42); die Plugin-Klasse ist hier ein Ablauf-Objekt, das
 // das Plugin bekommt. Thin Client — keine In-Process-Engine mehr: generate() spricht je Modus mit einem Backend.
-import { arrayBufferToBase64, MarkdownView, normalizePath, Notice, TFile, TFolder, type App, type Menu, type Plugin, type PluginManifest } from "obsidian";
+import { arrayBufferToBase64, MarkdownView, normalizePath, Notice, TFile, type App, type Menu, type Plugin, type PluginManifest } from "obsidian";
 import { imageFilenameFor, noteFilenameFor } from "../core/filename";
 import { deleteEntry, pushHistory } from "../core/history";
 import { buildImageNote } from "../core/note";
-import { isOutOfMemoryError } from "../core/engine-errors";
+import { isOutOfMemoryError } from "../../../kit/oom-error";
 import {
   assetsFor,
   filesFor,
@@ -20,9 +20,9 @@ import {
   type BuiltinModelId,
 } from "../core/model-manifest";
 import { DEFAULT_SETTINGS, migrateSettings, SETTINGS_SCHEMA, type EngineChoice, type LigSettings } from "../core/settings";
-import { activeEntry, libraryFrom, type ActiveWorkflow, type LibraryState } from "../core/comfy/library";
-import type { WorkflowRole } from "../core/comfy/workflow";
-import { ComfyClient, type ComfyProgress } from "../core/comfy/client";
+import { activeEntry, libraryFrom, type ActiveWorkflow, type LibraryState } from "../../../kit/comfy-library";
+import type { WorkflowRole } from "../../../kit/comfy-workflow";
+import { ComfyClient, type ComfyProgress } from "../../../kit/comfy-client";
 import type { ComfyTask } from "../core/generation";
 import { hardenParams, type HardenContext } from "../core/params";
 import {
@@ -43,7 +43,8 @@ import { formatBytes, partialDownloadLabel, type EngineState, type GenParams, ty
 import { confirmAction } from "../../../kit-obsidian/confirm";
 import { cliState, imageCliActions } from "./cli";
 import { registerCliActions } from "../../../kit-obsidian/cli-actions";
-import { comfyTransport, httpGetJson, httpPostJson } from "./http";
+import { requestJsonOrThrow } from "../../../kit-obsidian/request";
+import { obsidianComfyTransport } from "../../../kit-obsidian/comfy-transport";
 import { hasLegacyCache } from "./legacy-cache";
 import { LocalEngineBackend, SessionBuildTimeout } from "./local-engine";
 import { PlaygroundBackend } from "./playground-backend";
@@ -76,6 +77,10 @@ import { openNote } from "../../../kit-obsidian/open-note";
 import { openSidebarView } from "../../../kit-obsidian/sidebar-view";
 import { openPluginSettings } from "../../../kit-obsidian/plugin-settings";
 import { watchFolder } from "../../../kit-obsidian/watch-folder";
+
+/** Fristen der Serveranfragen: große Bilder auf langsamen Servern dauern Minuten (die Frist ist nur die Notbremse), die Erreichbarkeitsprobe 3 s. */
+const RENDER_TIMEOUT_MS = 30 * 60_000;
+const PROBE_TIMEOUT_MS = 3_000;
 
 /** Wie lange `onload` auf Server-Pruefung und Workflow-Lesen wartet, damit `api.status()` gleich nach dem Start den echten Stand kennt. */
 const START_PRUEFUNG_MS = 1000;
@@ -166,6 +171,32 @@ export class LocalImageGeneratorApp {
     return this.plugin.manifest;
   }
 
+  /** Der eine Prüfweg für das Gespeicherte: Start und externe Änderung. */
+  private readSettings(raw: unknown): void {
+    this.settings = validateSettings(
+      DEFAULT_SETTINGS,
+      mergeSettings(DEFAULT_SETTINGS, migrateSettings(raw)),
+      SETTINGS_SCHEMA,
+    );
+  }
+
+  /** data.json kam von außen (Sync): derselbe Prüfweg wie beim Start; abhängige Zustände und der Einstellungs-Tab ziehen nach. */
+  async reloadSettings(data: Record<string, unknown>): Promise<void> {
+    const { engine, builtinModel, endpoint } = this.settings;
+    this.readSettings(data);
+    // Ein laufender Lauf behält seine GPU-Sitzung; sonst wird sie wie beim Umschalten freigegeben.
+    if ((engine !== this.settings.engine || builtinModel !== this.settings.builtinModel) && !this.isBusy()) {
+      this.cancelDownload();
+      const e = this.localEngine;
+      this.localEngine = null;
+      await e?.dispose();
+      await this.refreshEngineState();
+    }
+    if (endpoint !== this.settings.endpoint || engine !== this.settings.engine) await this.checkServer();
+    this.refreshViews();
+    this.settingTab.update();
+  }
+
   async load(): Promise<void> {
     // Obsidian traegt diese Instanz schon in app.plugins.plugins ein, bevor onload() zu Ende
     // ist — ein parallel ladendes Fremdplugin kann `.api` also in genau diesem Fenster lesen.
@@ -210,11 +241,7 @@ export class LocalImageGeneratorApp {
 
     // migrateSettings VOR mergeSettings: das neue Feld `engine` entscheidet sich am alten
     // Endpunkt (0.5-Nutzer bleiben im Server-Modus), nicht am Default.
-    this.settings = validateSettings(
-      DEFAULT_SETTINGS,
-      mergeSettings(DEFAULT_SETTINGS, migrateSettings(await this.plugin.loadData())),
-      SETTINGS_SCHEMA,
-    );
+    this.readSettings(await this.plugin.loadData());
     this.state.server = { kind: this.settings.endpoint.trim() === "" ? "unconfigured" : "checking" };
     this.state.engine = { kind: this.settings.engine === "builtin" ? "gpu-checking" : "not-downloaded" };
     // Einmal je Sitzung, unabhaengig vom aktuellen Modus (Kit-Vertrag: EIN Besitzer verbaut
@@ -311,8 +338,8 @@ export class LocalImageGeneratorApp {
           this.state.comfyTask = role;
           if (entry.workflow !== undefined) void this.selectComfyWorkflow(role, entry.workflow);
         }
-        const quelle = entry.initImage !== null ? this.app.vault.getAbstractFileByPath(entry.initImage) : null;
-        if (quelle instanceof TFile) void this.setInitImage(quelle, entry.initCrop);
+        const quelle = entry.initImage !== null ? this.app.vault.getFileByPath(entry.initImage) : null;
+        if (quelle) void this.setInitImage(quelle, entry.initCrop);
         else {
           this.state.initImage = null;
           this.state.initCrop = null;
@@ -717,11 +744,11 @@ export class LocalImageGeneratorApp {
         this.settings.assetBaseUrl,
         (p) => {
           if (this.unloaded) return;
-          const file = p.file.path.split("/").pop() ?? p.file.path;
+          const file = p.fileName.split("/").pop() ?? p.fileName;
           this.setEngineState(
             p.phase === "verifying"
               ? { kind: "verifying", file }
-              : { kind: "downloading", file, received: p.received, total: p.total, fileIndex: p.fileIndex, fileCount: p.fileCount },
+              : { kind: "downloading", file, received: p.receivedBytes, total: files.find((f) => f.path === p.fileName)?.bytes ?? 0, fileIndex: p.fileIndex, fileCount: p.totalFiles },
           );
         },
         ac.signal,
@@ -789,7 +816,7 @@ export class LocalImageGeneratorApp {
    *  bewusst, statt still einen leeren Graphen zu schicken.
    *
    *  `timeoutMs` ausdruecklich gesetzt: der Client-Default sind 10 min, waehrend der
-   *  A1111-Weg ueber `httpPostJson` effektiv 30 min haelt (I1 des Branch-Abschlussreviews
+   *  A1111-Weg (`RENDER_TIMEOUT_MS`) effektiv 30 min haelt (I1 des Branch-Abschlussreviews
    *  2026-09-06). Ein ComfyUI-Lauf mit Upscaler-Kette ueberschreitet 10 min mit Ansage, und
    *  der Nutzer haette die Grenze nirgends anheben koennen — sie steht in keinem Setting.
    *  Dieselbe Groessenordnung fuer beide Server-Wege, damit ein langer Lauf nicht davon
@@ -804,9 +831,10 @@ export class LocalImageGeneratorApp {
     if (job === null && w === null) throw new Error("kein brauchbarer Workflow");
     // clientId + onProgress schalten den Fortschritts-Socket ein (Welle 24); er ist optional,
     // ohne ihn zaehlt die Statuszeile Sekunden.
-    return new ComfyClient(url, w?.json ?? "", comfyTransport(), {
+    return new ComfyClient(url, w?.json ?? "", obsidianComfyTransport(), {
       timeoutMs: 1_800_000,
       clientId: activeWindow.crypto.randomUUID(),
+      uploadPrefix: "lig",
       onProgress,
     });
   }
@@ -827,7 +855,7 @@ export class LocalImageGeneratorApp {
         bridge: this.shortcutsBridge,
         readBinary: (p) => this.app.vault.adapter.readBinary(p),
         deleteFile: async (p) => {
-          const f = this.app.vault.getAbstractFileByPath(p);
+          const f = this.app.vault.getFileByPath(p);
           if (f !== null) await this.app.fileManager.trashFile(f);
         },
         arrayBufferToBase64,
@@ -855,7 +883,7 @@ export class LocalImageGeneratorApp {
     const choice = role === "comfy" ? this.settings.comfyEndpointChoice : this.settings.serverEndpointChoice;
     const ping = async (cfg: { url: string }): Promise<boolean> => {
       try {
-        const r = await httpGetJson(statusUrlFor(this.settings.engine, cfg.url));
+        const r = await requestJsonOrThrow({ url: statusUrlFor(this.settings.engine, cfg.url) }, { timeoutMs: PROBE_TIMEOUT_MS });
         return r.status === 200;
       } catch {
         return false;
@@ -903,7 +931,7 @@ export class LocalImageGeneratorApp {
     this.state.server = { kind: "checking" };
     this.refreshViews();
     try {
-      const r = await httpGetJson(statusUrlFor(this.settings.engine, ep));
+      const r = await requestJsonOrThrow({ url: statusUrlFor(this.settings.engine, ep) }, { timeoutMs: PROBE_TIMEOUT_MS });
       if (this.unloaded) return this.state.server; // Plugin entladen → keine späten State-Mutationen mehr
       // ComfyUI liefert in /system_stats keinen Modellnamen — das Modell steht im
       // Workflow. `modelName: null` ist die richtige Aussage; die UI zeigt dann
@@ -953,8 +981,8 @@ export class LocalImageGeneratorApp {
     const folder = configuredPath ?? "/";
     const configured = configuredPath !== null;
     let files: { path: string; raw: string }[] | null = null;
-    const dir = configured ? this.app.vault.getAbstractFileByPath(folder) : null;
-    if (dir instanceof TFolder) {
+    const dir = configured ? this.app.vault.getFolderByPath(folder) : null;
+    if (dir) {
       files = [];
       for (const child of dir.children) {
         if (!(child instanceof TFile) || child.extension !== "json") continue;
@@ -1053,7 +1081,7 @@ export class LocalImageGeneratorApp {
         ? this.makePlaygroundBackend()
         : engine === "comfy"
           ? this.makeComfyClient(endpointUrl!, (p) => comfyProgress(p), opts?.comfyJob ?? null)
-          : new A1111Client(endpointUrl!, httpPostJson);
+          : new A1111Client(endpointUrl!, (url, body) => requestJsonOrThrow({ url, method: "POST", body }, { timeoutMs: RENDER_TIMEOUT_MS }));
     const external = opts?.external === true;
     // `phase` ist die WAHRE Phase und steuert den Kontrollfluss unten (Poller/Timer); im
     // Fremdlauf faellt state.run (die ANGEZEIGTE Phase) fuer die gesamte Laufzeit auf
@@ -1091,7 +1119,7 @@ export class LocalImageGeneratorApp {
     // Kein Poller im comfy-Modus: ComfyUIs Fortschritt kommt ueber den Socket (`comfyProgress`
     // oben), nicht ueber einen HTTP-Endpunkt.
     const poller = engine === "server"
-      ? new ProgressPoller(endpointUrl!, (u) => httpGetJson(u, 1000))
+      ? new ProgressPoller(endpointUrl!, (u) => requestJsonOrThrow({ url: u }, { timeoutMs: 1000 }))
       : null;
     if (builtin) {
       this.ensureLocalEngine().onPhase = (ph, step, total) => {
@@ -1179,7 +1207,7 @@ export class LocalImageGeneratorApp {
       // Statuszeile gehoert dem eigenen Klick. (Entschieden 2026-08-23; die Alternative war ein dritter i18n-Key.)
       // Erstens: ein Session-Aufbau, der an knappem Speicher scheitert, bekommt einen
       // lesbaren Satz statt der rohen ORT-Fehlermeldung — nur im eingebauten Modus, nur bei
-      // erkanntem Signal (`isOutOfMemoryError`, src/core/engine-errors.ts). Erkennt sie nichts,
+      // erkanntem Signal (`isOutOfMemoryError`, code-kit `pure/oom-error`). Erkennt sie nichts,
       // bleibt die rohe Meldung stehen — lesbar, nur nicht freundlich; nie ein Ewig-Spinner,
       // weil dieser catch-Zweig ohnehin greift, sobald `createOrtSession` wirft/verwirft.
       // Zweitens: haengt `createSession` laenger als `SESSION_BUILD_TIMEOUT_MS`, wirft

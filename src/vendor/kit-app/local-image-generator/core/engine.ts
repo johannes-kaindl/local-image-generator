@@ -1,11 +1,11 @@
-// vendored from obsidian-kit@0.152.0, src/apps/local-image-generator/core/engine.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/local-image-generator/core/engine.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // zurueckgeholt aus local-image-generator@0.4.4, 2026-08-19
 // sd-turbo-Pipeline: tokenize → text_encoder → UNet-Loop (Euler-Ancestral,
 // guidance 1.0) → VAE-Decode → RGBA. Sessions/Tensoren sind injiziert (OrtValue ist
 // strukturell ort.Tensor-kompatibel) — die Engine bleibt pure und Node-testbar.
-import { f16ArrayToF32, f32ArrayToF16 } from "./pipeline/f16";
+import { f16ArrayToF32, f32ArrayToF16 } from "../../../kit/float16";
 import { chwToRgba } from "./pipeline/image";
-import { gaussianArray } from "./pipeline/prng";
+import { gaussianArray } from "../../../kit/seeded-random";
 import { denoiseEntry, makeSchedule, scaleInput, schedulerStep, type Schedule } from "./pipeline/scheduler";
 import { tokenize, type TokenizerData } from "./pipeline/tokenizer";
 

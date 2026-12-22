@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/apps/local-image-generator/obsidian/ort-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/local-image-generator/obsidian/ort-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // zurueckgeholt aus local-image-generator@0.4.4, 2026-08-19 — Anpassung 0.6: das WASM-Binary
 // kommt nicht mehr inline aus main.js, sondern als Asset aus der Cache API.
 //
@@ -12,6 +12,7 @@
 // ins Manifest (Gate: npm run check:manifest).
 import * as ort from "onnxruntime-web/webgpu";
 import type { OrtValue, Session } from "../core/engine";
+import { probeWebGpu } from "../../../kit/gpu-probe";
 
 let initialized = false;
 
@@ -25,15 +26,8 @@ export function initOrt(wasmBinary: ArrayBuffer): void {
 }
 
 export async function checkGpu(): Promise<"ok" | "no-webgpu" | "no-f16"> {
-  const gpu = (
-    navigator as Navigator & {
-      gpu?: { requestAdapter(): Promise<{ features: Set<string> } | null> };
-    }
-  ).gpu;
-  if (!gpu) return "no-webgpu";
-  const adapter = await gpu.requestAdapter().catch(() => null);
-  if (!adapter) return "no-webgpu";
-  return adapter.features.has("shader-f16") ? "ok" : "no-f16";
+  const verdict = await probeWebGpu({ features: ["shader-f16"] });
+  return verdict === "no-feature" ? "no-f16" : verdict;
 }
 
 function dtypeOf(v: OrtValue): "float32" | "float16" | "int32" | "int64" {

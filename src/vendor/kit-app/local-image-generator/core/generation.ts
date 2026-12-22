@@ -1,10 +1,10 @@
-// vendored from obsidian-kit@0.152.0, src/apps/local-image-generator/core/generation.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/local-image-generator/core/generation.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Generations-Grenzen — ersetzen den frueheren Modell-Katalog (models.ts ist entfallen):
 // der Server hält die Modelle, das Plugin bietet generische, ehrliche Regler.
 import { modelById, type BuiltinModelId } from "./model-manifest";
 import type { EngineChoice } from "./settings";
-import type { WorkflowRole } from "./comfy/workflow";
-import type { ActiveWorkflow } from "./comfy/library";
+import type { WorkflowRole } from "../../../kit/comfy-workflow";
+import type { ActiveWorkflow } from "../../../kit/comfy-library";
 
 export interface SizeOption { width: number; height: number; }
 

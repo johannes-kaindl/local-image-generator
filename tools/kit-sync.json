@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.152.0"
+      "ref": "0.160.0"
     },
     "code-kit": {
-      "ref": "0.124.0"
+      "ref": "0.131.0"
     }
   },
   "targets": [
@@ -51,7 +51,23 @@
         "sha256",
         "split-list",
         "think-splitter",
-        "timeout"
+        "timeout",
+        "comfy-client",
+        "comfy-library",
+        "comfy-workflow",
+        "float16",
+        "frontmatter-field",
+        "iso-date",
+        "json-value",
+        "list-summary",
+        "oom-error",
+        "seeded-random",
+        "string-list",
+        "text-clip",
+        "validate-input",
+        "capabilities",
+        "redact",
+        "regexp-escape"
       ]
     },
     {
@@ -60,7 +76,8 @@
       "from": "src/ts/web",
       "modules": [
         "asset-store",
-        "cache-download"
+        "cache-download",
+        "gpu-probe"
       ],
       "rewrite": [
         [
@@ -78,7 +95,9 @@
         "frontmatter",
         "image-gen-provider",
         "link-target",
-        "vault-path"
+        "vault-path",
+        "output-target",
+        "shared-settings"
       ],
       "rewrite": [
         [
@@ -143,7 +162,14 @@
         "settings-overview",
         "shortcut-settings",
         "prompt-text",
-        "setting-status"
+        "setting-status",
+        "activatable",
+        "comfy-transport",
+        "desktop-require",
+        "external-settings",
+        "request",
+        "safe-redirect-request",
+        "shared-settings"
       ],
       "rewrite": [
         [
@@ -199,7 +225,6 @@
       "from": "src/apps/local-image-generator/core",
       "modules": [
         "engine",
-        "engine-errors",
         "engine-sdxl",
         "filename",
         "generation",
@@ -237,12 +262,7 @@
       "dir": "src/vendor/kit-app/local-image-generator/core/comfy",
       "source": "obsidian-kit",
       "from": "src/apps/local-image-generator/core/comfy",
-      "modules": [
-        "client",
-        "library",
-        "progress",
-        "workflow"
-      ],
+      "modules": [],
       "rewrite": [
         [
           "../../../../obsidian/",
@@ -267,9 +287,7 @@
       "source": "obsidian-kit",
       "from": "src/apps/local-image-generator/core/pipeline",
       "modules": [
-        "f16",
         "image",
-        "prng",
         "scheduler",
         "tokenizer"
       ],
@@ -301,7 +319,6 @@
         "cli",
         "generate-panel",
         "history-panel",
-        "http",
         "hub",
         "legacy-cache",
         "local-engine",

@@ -37,6 +37,8 @@
 .lig-status-icon.is-checking { color: var(--text-muted); }
 .lig-status-icon.is-checking svg { animation: lig-spin 1.5s linear infinite; }
 @keyframes lig-spin { to { transform: rotate(360deg); } }
+.lig-hist-row:focus-visible, .lig-hist-group:focus-visible, .lig-hist-var:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
+.lig-hist-row:focus-visible, .lig-hist-group:focus-visible, .lig-hist-var:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
 
 /* ── HUB_CSS (src/vendor/kit-obsidian/hub.ts) ── */
 /* Hub-Tab-Leiste (obsidian-kit: buildHubInto). Die vier nummerierten Zutaten gehören
@@ -281,6 +283,16 @@ button.okit-hub-more.is-hidden { display: none; }
 
 /* ── SETTINGS_OVERVIEW_CSS (src/vendor/kit-obsidian/settings-overview.ts) ── */
 .okit-overview-warning .okit-status { font-size: var(--font-ui-medium); color: var(--text-normal); }
+.okit-overview-jump { cursor: var(--cursor-link); }
+.okit-overview-jump:focus-visible { box-shadow: 0 0 0 2px var(--background-modifier-border-focus); border-radius: var(--radius-s); }
+.okit-overview-jump .setting-item-control { flex: 0 0 auto; gap: var(--size-4-2); }
+.okit-overview-value { color: var(--text-muted); font-size: var(--font-ui-small); max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.okit-overview-chevron { display: flex; color: var(--text-muted); }
+.okit-overview-jump .okit-status-label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; white-space: nowrap; }
+.setting-item.okit-overview-jump { align-items: center; }
+.is-phone .modal .setting-item.okit-overview-jump { flex-direction: row; align-items: center; }
+.is-phone .modal .setting-item.okit-overview-jump .setting-item-info { flex: 1 1 0; min-width: 0; }
+.is-phone .modal .setting-item.okit-overview-jump .setting-item-control { width: auto; justify-content: flex-end; }
 
 /* ── NAMED_LIST_SETTINGS_CSS (src/vendor/kit-obsidian/named-list-settings.ts) ── */
 .okit-named-list-row > .setting-item-info { cursor: pointer; }

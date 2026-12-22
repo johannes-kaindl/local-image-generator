@@ -1,12 +1,12 @@
-// vendored from obsidian-kit@0.152.0, src/apps/local-image-generator/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/local-image-generator/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`local-image-generator:<name>`), under the contract of the kit (`cli-actions`).
 // Nothing here generates an image, loads a model or writes to the vault. All of them but `history-clear` only read;
 // `history-clear` empties the history the plugin keeps in its own data. Each action asks the same function the surface asks
 // (`api.status()`, `loadComfyLibrary()`, `checkServer()`, `clearHistory()`, the history behind the History tab) and turns
 // the result into an answer. The answers are English and do not go through the plugin's i18n.
 import type { App } from "obsidian";
-import type { ActiveWorkflow, LibraryState } from "../core/comfy/library";
-import type { WorkflowRole } from "../core/comfy/workflow";
+import type { ActiveWorkflow, LibraryState } from "../../../kit/comfy-library";
+import type { WorkflowRole } from "../../../kit/comfy-workflow";
 import { HISTORY_LIMIT } from "../core/history";
 import type { BuiltinModelId } from "../core/model-manifest";
 import type { ImageGenerationApi } from "../core/plugin-api";
@@ -14,7 +14,7 @@ import type { HistoryEntry, LigSettings } from "../core/settings";
 import type { EngineState, ServerState } from "../core/viewmodel";
 import type { CliAction } from "../../../kit-obsidian/cli-actions";
 import { findEndpointManager } from "../../../kit-obsidian/endpoint-source";
-import { CliActionError, cliNumberParam, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
+import { CliActionError, cliCount, cliNumberParam, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
 import { withTimeout } from "../../../kit/timeout";
 
 /** What the actions need from the plugin. The plugin itself is the host, so every call reads the current state. */
@@ -37,7 +37,6 @@ const HISTORY_DEFAULT = 10;
 const CHECK_SERVER_DEADLINE_MS = 240_000;
 const ROLES: readonly WorkflowRole[] = ["txt2img", "edit", "upscale"];
 
-const plural = (n: number, word: string, many = `${word}s`): string => `${n} ${n === 1 ? word : many}`;
 
 const usesServer = (s: LigSettings): boolean => s.engine === "server" || s.engine === "comfy";
 
@@ -125,7 +124,7 @@ function listHistory(host: CliHost, values: Readonly<Record<string, string>>): C
   return {
     summary: all.length === 0
       ? "The history is empty."
-      : `${shown.length} of ${plural(all.length, "history entry", "history entries")}, newest first.`,
+      : `${shown.length} of ${cliCount(all.length, "history entry", "history entries")}, newest first.`,
     details: shown.map((e, i) => `${i + 1}. ${e.created} seed ${e.seed}, ${e.width}x${e.height}, ${cliStateText(e.model)}: ${cliStateText(e.prompt)}`),
     effect: "none",
     data: { total: all.length, limit, entries: shown.map(historyData) },
@@ -137,7 +136,7 @@ async function clearHistory(host: CliHost, preview: boolean): Promise<CliOutcome
   const data = { entries };
   if (entries === 0) return { summary: "The history is already empty.", effect: "unchanged", data };
   if (!preview) await host.clearHistory();
-  return { summary: `${preview ? "Would clear" : "Cleared"} ${plural(entries, "history entry", "history entries")}.`, effect: "deleted", data };
+  return { summary: `${preview ? "Would clear" : "Cleared"} ${cliCount(entries, "history entry", "history entries")}.`, effect: "deleted", data };
 }
 
 async function listWorkflows(host: CliHost): Promise<CliOutcome> {
@@ -160,7 +159,7 @@ async function listWorkflows(host: CliHost): Promise<CliOutcome> {
   });
   const usable = files.filter((f) => f.role !== null).length;
   return {
-    summary: `${plural(files.length, "workflow file")} in ${cliStateText(library.folder)}, ${usable} usable.`,
+    summary: `${cliCount(files.length, "workflow file")} in ${cliStateText(library.folder)}, ${usable} usable.`,
     details: files.map((f) => (f.problem === null ? `${f.file}: ${f.role}${f.selected ? " (in use)" : ""}` : `${f.file}: not usable (${f.problem.kind})`)),
     effect: "none",
     data: { folder: library.folder, usable, files },
@@ -183,7 +182,7 @@ function withoutAddress(app: App, engine: LigSettings["engine"]): CliOutcome {
     throw new CliActionError("refused", `every image endpoint of the LLM Endpoint Manager is switched off (${listed.length})`, "Switch one on there.");
   }
   return {
-    summary: `No image server could be used: of ${plural(enabled, "enabled image endpoint")} of the LLM Endpoint Manager none answered, or its key is missing.`,
+    summary: `No image server could be used: of ${cliCount(enabled, "enabled image endpoint")} of the LLM Endpoint Manager none answered, or its key is missing.`,
     effect: "none",
     data: { engine, reachable: false, model: null, enabled_endpoints: enabled },
   };

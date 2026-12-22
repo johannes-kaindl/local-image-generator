@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/apps/local-image-generator/core/plugin-api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/local-image-generator/core/plugin-api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Provider-API v1 — der Vertrag, den dieses
 // Plugin anderen Obsidian-Plugins als `app.plugins.plugins["local-image-generator"].api`
 // anbietet. Pure Fassade ueber injizierte Abhaengigkeiten (Muster: vault-rag/src/plugin_api.ts,
@@ -9,8 +9,8 @@ import type { HardenInput } from "./params";
 import type { Crop } from "../../../kit/crop";
 import type { GenParams } from "./viewmodel";
 import type { EngineChoice } from "./settings";
-import type { WorkflowRole } from "./comfy/workflow";
-import type { ActiveWorkflow } from "./comfy/library";
+import type { WorkflowRole } from "../../../kit/comfy-workflow";
+import type { ActiveWorkflow } from "../../../kit/comfy-library";
 import {
   IMAGE_GEN_PROVIDER_API_VERSION,
   type GenerateImageOptions,

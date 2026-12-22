@@ -1,7 +1,9 @@
-// vendored from obsidian-kit@0.152.0, src/apps/local-image-generator/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/local-image-generator/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Plugin-Settings — pure. Leerer outputFolder = Obsidians Attachment-Logik,
 // leerer noteFolder = Notiz landet neben dem Bild.
 
+import { vaultDirname } from "../../../kit/vault-path";
+import { baseName } from "../../../kit/rel-path";
 import { STEPS } from "./generation";
 import { isHttpsOrLoopbackUrl } from "../../../kit/loopback";
 import { parseCrop, type Crop } from "../../../kit/crop";
@@ -241,13 +243,12 @@ function migrateEngine(s: Record<string, unknown>): Record<string, unknown> {
 function migrateWorkflowFolder(s: Record<string, unknown>): Record<string, unknown> {
   const folder = typeof s["comfyWorkflowFolder"] === "string" ? s["comfyWorkflowFolder"].trim() : "";
   const path = typeof s["comfyWorkflowPath"] === "string" ? s["comfyWorkflowPath"].trim() : "";
-  const cut = path.lastIndexOf("/");
-  if (folder !== "" || path === "" || cut === path.length - 1) return s;
+  if (folder !== "" || baseName(path) === "") return s;
   const sel = isPlainObject(s["comfyWorkflowSelection"]) ? s["comfyWorkflowSelection"] : {};
   return {
     ...s,
-    comfyWorkflowFolder: cut <= 0 ? "/" : path.slice(0, cut),
-    comfyWorkflowSelection: { edit: "", upscale: "", ...sel, txt2img: path.slice(cut + 1) },
+    comfyWorkflowFolder: vaultDirname(path) || "/",
+    comfyWorkflowSelection: { edit: "", upscale: "", ...sel, txt2img: baseName(path) },
   };
 }
 

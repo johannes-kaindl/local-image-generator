@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/apps/local-image-generator/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/local-image-generator/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Das Stylesheet des Local Image Generators: nur Theme-Variablen (UI-STANDARD §3). Das Plugin erzeugt daraus mit den Kit-Konstanten seine `styles.css` (Store-Artefakt);
  *  die Reihenfolge ist Teil des Verhaltens: LOCAL_IMAGE_GENERATOR_CSS, HUB_CSS, …_PANEL_CSS, CROP_MODAL_CSS, SEGMENTED_CONTROL_CSS, …_COMFY_CSS, STATUS_INDICATOR_CSS, MODEL_ROW_CSS, …_HIDDEN_CSS. Dazu gehören für den Einstellungs-Tab (Runde 2) `NAMED_LIST_SETTINGS_CSS` und `SETTINGS_OVERVIEW_CSS` aus dem Kit: das Plugin setzt sie beim Zusammenbauen ein. */
 
@@ -40,6 +40,8 @@ export const LOCAL_IMAGE_GENERATOR_CSS = `
 .lig-status-icon.is-checking { color: var(--text-muted); }
 .lig-status-icon.is-checking svg { animation: lig-spin 1.5s linear infinite; }
 @keyframes lig-spin { to { transform: rotate(360deg); } }
+.lig-hist-row:focus-visible, .lig-hist-group:focus-visible, .lig-hist-var:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
+.lig-hist-row:focus-visible, .lig-hist-group:focus-visible, .lig-hist-var:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
 `;
 
 /** Zwischen HUB_CSS und CROP_MODAL_CSS: Vorlagen-Zeile, Stil-Chips, Verlauf, Modell-Dropdown. */

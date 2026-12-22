@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/apps/local-image-generator/obsidian/history-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/local-image-generator/obsidian/history-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Das History-Panel des Hubs (UI-STANDARD §1/§4). Zwei Ansichten (Recent/Gruppiert),
 // Klick = Rezept laden + Tab-Wechsel, Papierkorb = einzeln löschen, "Clear all" = Reset.
 // Kennt weder Plugin noch Engine — nur den schmalen ViewHost. Re-Render nach Host-Mutation
@@ -11,6 +11,7 @@ import type { HistoryEntry } from "../core/settings";
 import { t } from "../../../kit/i18n";
 import type { HubPanel, TabId } from "./hub";
 import type { ViewHost } from "./view";
+import { makeActivatable } from "../../../kit-obsidian/activatable";
 
 function formatTime(created: string): string {
   return new Date(created).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
@@ -67,7 +68,7 @@ export class HistoryPanel implements HubPanel<TabId> {
   private renderRecent(history: readonly HistoryEntry[]): void {
     for (const entry of history) {
       const row = this.listEl.createDiv({ cls: "lig-hist-row" });
-      row.addEventListener("click", () => this.host.restoreRecipe(entry));
+      makeActivatable(row, () => this.host.restoreRecipe(entry));
       row.createDiv({ cls: "lig-hist-prompt", text: chatTitle(entry.prompt, HISTORY_LABEL_MAX, "") });
       this.buildMeta(row, entry);
     }
@@ -84,7 +85,7 @@ export class HistoryPanel implements HubPanel<TabId> {
         cls: "lig-hist-count",
         text: group.entries.length === 1 ? t("history.variations.one") : t("history.variations.other", group.entries.length),
       });
-      header.addEventListener("click", () => {
+      makeActivatable(header, () => {
         if (this.collapsed.has(group.prompt)) this.collapsed.delete(group.prompt);
         else this.collapsed.add(group.prompt);
         this.render();
@@ -92,7 +93,7 @@ export class HistoryPanel implements HubPanel<TabId> {
       if (isCollapsed) continue;
       for (const entry of group.entries) {
         const row = this.listEl.createDiv({ cls: "lig-hist-var" });
-        row.addEventListener("click", () => this.host.restoreRecipe(entry));
+        makeActivatable(row, () => this.host.restoreRecipe(entry));
         this.buildMeta(row, entry);
       }
     }

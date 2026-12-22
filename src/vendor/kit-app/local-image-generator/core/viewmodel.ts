@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/apps/local-image-generator/core/viewmodel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/local-image-generator/core/viewmodel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // State → ViewModel als pure Funktion (UI-STANDARD §6). Die View rendert nur das
 // ViewModel, trifft keine Entscheidungen.
 import { getLang, t } from "../../../kit/i18n";
@@ -7,9 +7,9 @@ import { sumBytes } from "../../../kit/asset-bytes";
 import { formatBytes as kitFormatBytes } from "../../../kit/format-bytes";
 import { backendCapabilities, toBackendContext, type ComfyTask, type SizeOption } from "./generation";
 import { filesFor, modelById,  type BuiltinModelId } from "./model-manifest";
-import { activeEntry, entriesOf, type ActiveWorkflow, type LibraryState, type WorkflowProblem } from "./comfy/library";
+import { activeEntry, entriesOf, type ActiveWorkflow, type LibraryState, type WorkflowProblem } from "../../../kit/comfy-library";
 import type { EngineChoice } from "./settings";
-import type { WorkflowRole } from "./comfy/workflow";
+import type { WorkflowRole } from "../../../kit/comfy-workflow";
 import { cropEquals, type Crop } from "../../../kit/crop";
 
 /** Erreichbarkeit/Konfiguration des A1111-kompatiblen Servers: ersetzt die
