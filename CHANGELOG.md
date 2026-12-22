@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.29.0] — 2026-12-22
+
 ### Added
 
 - "Sketch…" next to the reference image draws a sketch (with DrawPad if installed, otherwise the built-in canvas), saves it as PNG and uses it as the reference.
