@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- "Sketch…" next to the reference image draws a sketch (with DrawPad if installed, otherwise the built-in canvas), saves it as PNG and uses it as the reference.
+- The settings overview shows a warning when the server address is missing or the built-in model is not downloaded.
+
 ## [0.28.1] — 2026-12-13
 
 ### Changed
