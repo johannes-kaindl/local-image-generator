@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/local-image-generator/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/local-image-generator/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Plugin-eigene UI-Chrome-Strings (Buttons, Settings, Notices). registerI18n() wird EINMALIG
 // im onload aufgerufen (vor addCommand/addSettingTab/addRibbonIcon/registerView), siehe
 // Vault-Cockpit `_SDD/2026-07-17-i18n-design.md` §2.
@@ -34,8 +34,11 @@ export const LOCAL_IMAGE_GENERATOR_STRINGS_EN: Record<string, string> = {
   "generate.randomSeed": "Randomize seed",
   "generate.presetsLabel": "Styles",
   "generate.insertNeedsEditor": "Open a note to insert the image",
+  "settings.gap.endpoint": "No server address",
+  "settings.gap.model": "Model not downloaded",
   "generate.initImage": "Reference",
   "generate.initImagePick": "Choose…",
+  "generate.initSketch": "Sketch…",
   "generate.initImageClear": "Remove",
   "generate.initImageNone": "No reference image",
   "generate.initImageFromResult": "Save & use as reference",
@@ -284,8 +287,11 @@ export const LOCAL_IMAGE_GENERATOR_STRINGS_DE: Record<string, string> = {
   "generate.randomSeed": "Seed zufällig würfeln",
   "generate.presetsLabel": "Stile",
   "generate.insertNeedsEditor": "Notiz öffnen, um das Bild einzufügen",
+  "settings.gap.endpoint": "Keine Serveradresse",
+  "settings.gap.model": "Modell nicht geladen",
   "generate.initImage": "Vorlage",
   "generate.initImagePick": "Wählen…",
+  "generate.initSketch": "Skizzieren…",
   "generate.initImageClear": "Entfernen",
   "generate.initImageNone": "Kein Vorlagenbild",
   "generate.initImageFromResult": "Speichern & als Vorlage",

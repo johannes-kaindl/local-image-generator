@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.160.0",
-  "sha": "4e7ead8",
-  "vendored": "app.ts, cli.ts, generate-panel.ts, history-panel.ts, hub.ts, legacy-cache.ts, local-engine.ts, model-store.ts, ort-host.ts, playground-backend.ts, png.ts, settings-tab.ts, view.ts",
+  "version": "0.161.1",
+  "sha": "5adadc3",
+  "vendored": "app.ts, cli.ts, generate-panel.ts, history-panel.ts, hub.ts, legacy-cache.ts, local-engine.ts, model-store.ts, ort-host.ts, playground-backend.ts, png.ts, settings-tab.ts, view.ts, sketch-init.ts",
   "license": "AGPL-3.0-or-later"
 }

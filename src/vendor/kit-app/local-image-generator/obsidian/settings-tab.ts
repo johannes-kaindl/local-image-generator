@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/local-image-generator/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/local-image-generator/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Settings (UI-STANDARD §5): Server, Ausgabe, Presets, plus ein einmaliger Legacy-Cache-
 // Aufräumer für Bestandsinstallationen.
 //
@@ -23,6 +23,7 @@ import { validateSettings } from "../../../kit/settings_schema";
 import { applyDestructive } from "../../../kit-obsidian/confirm";
 import { settingBodyHost } from "../../../kit-obsidian/setting-body-host";
 import { buildModelRow, type ModelRowHandle, type ModelRowState } from "../../../kit-obsidian/model-row";
+import { connectionGap } from "../../../kit-obsidian/connection-gap";
 import { buildEndpointSourceSection, findEndpointManager, type EndpointSourceBaseStrings } from "../../../kit-obsidian/endpoint-source";
 import { deleteLegacyCache, hasLegacyCache } from "./legacy-cache";
 import { namedListSettingDefinition } from "../../../kit-obsidian/named-list-settings";
@@ -138,6 +139,9 @@ export class LigSettingTab extends PluginSettingTab {
         kind: "fach",
         name: t("settings.engine.heading"),
         desc: t("settings.areaEngineDesc"),
+        // Spec E4: Warnzeichen nur, wo Endpunkt oder Modell fehlt. Bei der eingebauten Engine ist das Modell, was fehlen kann.
+        status: () => (this.modelMissing() ? "warning" : null),
+        displayValue: () => (this.modelMissing() ? t("settings.gap.model") : ""),
         items: [
           {
             name: t("settings.engine.name"),
@@ -164,6 +168,8 @@ export class LigSettingTab extends PluginSettingTab {
       {
         // Endpunkt der Server-Modi und Name des Kurzbefehls im Playground-Modus; die eingebaute Engine hat keine Verbindung.
         kind: "connection",
+        status: () => (this.endpointMissing() ? "warning" : null),
+        displayValue: () => (this.endpointMissing() ? t("settings.gap.endpoint") : ""),
         items: mode === "comfy" || mode === "server" ? [serverRow] : mode === "playground" ? [playgroundRow] : [],
       },
       {
@@ -230,6 +236,17 @@ export class LigSettingTab extends PluginSettingTab {
         ],
       },
     ];
+  }
+
+  private modelMissing(): boolean {
+    return this.host.settings.engine === "builtin" && this.host.getEngineState().kind === "not-downloaded";
+  }
+
+  /** Nur die Server-Modi haben einen Endpunkt. Ein Modell wählt das Plugin dort nie, deshalb zählt nur die Lücke „endpoint“. */
+  private endpointMissing(): boolean {
+    const mode = this.host.settings.engine;
+    if (mode !== "server" && mode !== "comfy") return false;
+    return connectionGap(this.app, localImageEndpoints(this.host.settings.endpoint), this.host.endpointResolution(mode)) === "endpoint";
   }
 
   /** Die Stil-Chips (K6): eine Zeile je Stil, Bearbeiten im Fenster (Beschriftung und Prompt-Text), Ordnen und Löschen mit Nachfrage. */
@@ -395,7 +412,8 @@ export class LigSettingTab extends PluginSettingTab {
         if (role === "comfy") this.host.settings.comfyEndpointChoice = c;
         else this.host.settings.serverEndpointChoice = c;
         await this.host.saveSettings();
-        void this.host.checkServer();
+        // Erst die neue Auflösung sagt, ob der gewählte Endpunkt etwas liefert — danach die Warnzeile nachziehen.
+        void this.host.checkServer().then(() => refreshSettingsTab(this));
       },
       local: () => localImageEndpoints(this.host.settings.endpoint),
       strings,

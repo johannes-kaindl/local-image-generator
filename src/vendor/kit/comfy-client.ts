@@ -1,4 +1,4 @@
-// vendored from code-kit@0.131.0, src/ts/pure/comfy-client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.131.1, src/ts/pure/comfy-client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** ComfyUI client: submit a workflow, wait for the result, fetch the image; upload templates for edit and upscale.
  *
  *  The host injects the transport (HTTP, clock, sleep, optionally a WebSocket); nothing here does I/O. Every request

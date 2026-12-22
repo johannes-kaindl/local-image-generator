@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.160.0"
+      "ref": "0.161.1"
     },
     "code-kit": {
-      "ref": "0.131.0"
+      "ref": "0.131.1"
     }
   },
   "targets": [
@@ -67,7 +67,36 @@
         "validate-input",
         "capabilities",
         "redact",
-        "regexp-escape"
+        "regexp-escape",
+        "css-rules",
+        "decode-entities",
+        "freehand",
+        "safe-markdown",
+        "sketch-svg",
+        "stroke",
+        "svg-size",
+        "bytes-equal",
+        "change-review",
+        "clip-context",
+        "code-spans",
+        "critic-compare",
+        "critic-markup",
+        "critic-proposal",
+        "critic-review",
+        "diff",
+        "editor-span",
+        "fence-body",
+        "fences",
+        "fnv1a",
+        "history",
+        "panel-session",
+        "rotation",
+        "rounds",
+        "run-manifest",
+        "sketch-view",
+        "text-anchor",
+        "text-window",
+        "word-diff"
       ]
     },
     {
@@ -77,7 +106,8 @@
       "modules": [
         "asset-store",
         "cache-download",
-        "gpu-probe"
+        "gpu-probe",
+        "svg-guard"
       ],
       "rewrite": [
         [
@@ -97,11 +127,28 @@
         "link-target",
         "vault-path",
         "output-target",
-        "shared-settings"
+        "shared-settings",
+        "drawpad-provider",
+        "block-writer",
+        "describe-provider",
+        "image-generation-api",
+        "note-edit",
+        "ocr-provider",
+        "plugin-id",
+        "pseudonymizer-source",
+        "tasknotes-provider",
+        "tasknotes-source",
+        "tool-provider",
+        "vault-crews-source",
+        "vault-write-guard"
       ],
       "rewrite": [
         [
           "../vendor/code-kit/pure/",
+          "./"
+        ],
+        [
+          "../vendor/code-kit/web/",
           "./"
         ]
       ]
@@ -117,6 +164,10 @@
       "rewrite": [
         [
           "../vendor/code-kit/pure/",
+          "./"
+        ],
+        [
+          "../vendor/code-kit/web/",
           "./"
         ]
       ]
@@ -169,7 +220,23 @@
         "external-settings",
         "request",
         "safe-redirect-request",
-        "shared-settings"
+        "shared-settings",
+        "capability-apis",
+        "connection-gap",
+        "device-store",
+        "file-snapshot",
+        "insert-at-cursor",
+        "panel-accept",
+        "panel-accept-strings",
+        "rasterize-svg",
+        "sketch-device",
+        "sketch-host",
+        "sketch-modal",
+        "sketch-request",
+        "sketch-strings",
+        "sketch-surface",
+        "sketch-types",
+        "write-ports"
       ],
       "rewrite": [
         [
@@ -178,6 +245,10 @@
         ],
         [
           "../pure/",
+          "../kit/"
+        ],
+        [
+          "../vendor/code-kit/web/",
           "../kit/"
         ]
       ]
@@ -327,7 +398,8 @@
         "playground-backend",
         "png",
         "settings-tab",
-        "view"
+        "view",
+        "sketch-init"
       ],
       "rewrite": [
         [

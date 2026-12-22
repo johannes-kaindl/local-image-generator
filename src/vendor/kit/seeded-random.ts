@@ -1,4 +1,4 @@
-// vendored from code-kit@0.131.0, src/ts/pure/seeded-random.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.131.1, src/ts/pure/seeded-random.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // New in code-kit (Welle 48, F41/E28): kuro-gamification `core/utils/seededRandom.ts` and local-image-generator
 // `core/pipeline/prng.ts` (obsidian-kit `src/apps/`). The outputs are stored or shown again (loot options, a picture for a seed),
 // so both generators stay bit for bit as they were. Two generators because of that, not by taste: for new code take `mulberry32`

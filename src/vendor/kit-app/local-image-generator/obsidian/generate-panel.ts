@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/local-image-generator/obsidian/generate-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/local-image-generator/obsidian/generate-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Das Generate-Panel des Hubs (UI-STANDARD §1/§4, Mount-once: Prompt/Preview überleben
 // Refreshes). Kennt weder Plugin noch Engine — nur den schmalen ViewHost.
 import { setIcon, setTooltip } from "obsidian";
@@ -133,6 +133,8 @@ export class GeneratePanel implements HubPanel<TabId> {
     this.initPathEl = this.initRowEl.createSpan({ cls: "lig-init-path" });
     const initPickBtn = this.initRowEl.createEl("button", { text: t("generate.initImagePick") });
     initPickBtn.addEventListener("click", () => this.host.pickInitImage());
+    const initSketchBtn = this.initRowEl.createEl("button", { text: t("generate.initSketch"), cls: "lig-init-sketch" });
+    initSketchBtn.addEventListener("click", () => this.host.sketchInitImage());
     // Ausschnitt-Wahl (Teil C). Eigene Klasse: der GUI-Smoke oeffnet das Modal darueber.
     this.initCropBtn = this.initRowEl.createEl("button", { text: t("generate.initCrop"), cls: "lig-init-crop" });
     this.initCropBtn.addEventListener("click", () => this.host.pickInitCrop());

@@ -1,4 +1,4 @@
-// vendored from code-kit@0.131.0, src/ts/pure/comfy-workflow.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.131.1, src/ts/pure/comfy-workflow.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Read and patch a ComfyUI workflow in API format.
  *
  *  The insertion points are found through the explicit node links (`"positive": ["6", 0]`), not through class names, so

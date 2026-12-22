@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/local-image-generator/obsidian/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/local-image-generator/obsidian/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die EINE View des Plugins (UI-STANDARD §1/§4): ein Tab-Hub. Der View selbst ist nur
 // die Hülle — Aufbau + Navigation liegen im Kit-Hub (buildHubInto), der Inhalt in den Panels.
 // Kennt weder Plugin noch Engine — nur den schmalen ViewHost.
@@ -39,6 +39,8 @@ export interface ViewHost {
   clearInitImage(): void;
   /** Ausschnitt der Vorlage waehlen (oeffnet das CropModal). */
   pickInitCrop(): void;
+  /** Skizze zeichnen und als Vorlage setzen. */
+  sketchInitImage(): void;
   /** Das gerade erzeugte Bild ablegen und ALS VORLAGE setzen. Speichert bewusst zuerst:
    *  eine Vorlage ohne Vault-Pfad haette in der Ergebnis-Notiz keine benennbare Herkunft.
    *  Legt nur das Bild an, nie eine Notiz. */

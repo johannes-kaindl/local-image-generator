@@ -1,4 +1,4 @@
-// vendored from code-kit@0.131.0, src/ts/pure/comfy-library.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.131.1, src/ts/pure/comfy-library.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** A folder of ComfyUI workflows, sorted by role. The caller reads the folder and passes paths and contents.
  *
  *  Origin: local-image-generator `core/comfy/library.ts` (obsidian-kit).

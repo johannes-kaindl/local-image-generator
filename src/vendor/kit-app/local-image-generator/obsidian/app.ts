@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/local-image-generator/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/local-image-generator/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Verdrahtung des Local Image Generators: EIN registerView, Command + Ribbon, Host-Implementierung fuer die
 // View. Aus local-image-generator@0.25.0 `src/main.ts` gehoben (Welle 42); die Plugin-Klasse ist hier ein Ablauf-Objekt, das
 // das Plugin bekommt. Thin Client — keine In-Process-Engine mehr: generate() spricht je Modus mit einem Backend.
@@ -57,6 +57,8 @@ import { base64OfDataUrl, decodeInitImage, rgbaToDataUrl } from "./png";
 import { cropImageToBase64, fitImageToBase64 } from "../../../kit-obsidian/image-crop";
 import { CropModal } from "../../../kit-obsidian/crop-modal";
 import type { Crop } from "../../../kit/crop";
+import type { EndpointSourceResult } from "../../../kit/endpoint-source";
+import { sketchToInitFile } from "./sketch-init";
 import { base64ToBytes, dataUrlToBytes } from "../../../kit/data-url";
 import { LigSettingTab } from "./settings-tab";
 import { pickNote } from "../../../kit-obsidian/pick-note";
@@ -109,6 +111,7 @@ const IMAGE_SOURCE_EXTENSIONS = ["png", "jpg", "jpeg", "webp"];
 const FULL_CROP: Crop = { x: 0, y: 0, w: 1, h: 1 };
 
 export class LocalImageGeneratorApp {
+  private readonly resolutions: Partial<Record<EndpointRole, EndpointSourceResult>> = {};
   settings: LigSettings = DEFAULT_SETTINGS;
   private settingTab!: LigSettingTab;
   // Wird in onunload gesetzt. Die runGeneration()-Polling-Callbacks und der Post-await-Block
@@ -292,6 +295,7 @@ export class LocalImageGeneratorApp {
           if (f !== null) void this.setInitImage(f);
         });
       },
+      sketchInitImage: () => void this.sketchInitImage(),
       clearInitImage: () => {
         this.state.initImage = null;
         this.state.initCrop = null;
@@ -551,6 +555,17 @@ export class LocalImageGeneratorApp {
     } catch (e) {
       new Notice(t("notice.saveFailed", errorMessage(e)));
     }
+  }
+
+  /** „Skizze…": zeichnen, als PNG ablegen, als Vorlage setzen. */
+  private async sketchInitImage(): Promise<void> {
+    const file = await sketchToInitFile(this.app, {
+      caller: this.manifest.id,
+      frame: { width: this.state.width, height: this.state.height },
+      // Entladen bei offenem Zeichenfenster: dann wird nichts mehr geschrieben.
+      write: (name, bytes) => (this.unloaded ? Promise.reject(new Error("plugin unloaded")) : this.writeImage(this.imageFolder(), name, bytes)),
+    });
+    if (file !== null && !this.unloaded) await this.setInitImage(file);
   }
 
   /** „Speichern & als Vorlage": legt das gerade erzeugte Bild im Vault ab und macht es zur
@@ -890,7 +905,13 @@ export class LocalImageGeneratorApp {
       }
     };
     const r = await resolveImageEndpoint(role, choice, this.settings.endpoint, manager, ping);
+    this.resolutions[role] = r;
     return { url: r.config?.url ?? null };
+  }
+
+  /** Die letzte Auflösung über den Manager je Rolle (`null` vor der ersten und ohne Manager) — für das Warnzeichen der Einstellungsseite. */
+  endpointResolution(role: EndpointRole): EndpointSourceResult | null {
+    return this.resolutions[role] ?? null;
   }
 
   /** Modell wechseln (Settings): dieselbe Sperre wie setEngine() — ein Wechsel darf
