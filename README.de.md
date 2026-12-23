@@ -14,8 +14,10 @@ Mit der eingebauten Engine bleiben Prompts und Bilder auf deinem Rechner. Im Ser
 > **Hinweis:** Diese Übersetzung folgt der englischen [`README.md`](README.md). Bei Abweichungen gilt die englische Fassung.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/johannes-kaindl/local-image-generator/main/docs/images/hero.png" alt="Obsidian mit einem Bild der eingebauten Engine: die Notiz in der Mitte zeigt das fertige Bild, das Generator-Panel rechts dasselbe Ergebnis samt Prompt, Schrittzahl und Seed und nennt SD-Turbo als verwendetes Modell." width="600">
+  <img src="https://raw.githubusercontent.com/johannes-kaindl/local-image-generator/main/docs/images/hero-clip.webp" alt="Das Generator-Panel (englische Oberfläche) mit dem Prompt „a lighthouse at dawn“: ein Klick auf den Chip „Watercolor“ hängt seine Wörter an den Prompt, ein Klick auf „Generate“ startet die eingebaute Engine, und der Leuchtturm erscheint als Aquarell" width="800">
 </p>
+
+Stil wählen, „Generate“ drücken: das eingebaute Modell (SD-Turbo) zeichnet das Bild in Obsidian. Zwei Aufnahmen brauchten vom Klick bis zum Bild 2,1 s und 5,1 s auf einem Apple M5 Pro mit bereits geladenem Modell; der Clip zeigt den 2,1-s-Lauf in echter Zeit.
 
 ## Features
 
