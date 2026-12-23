@@ -1,3 +1,9 @@
+---
+plugin: local-image-generator
+bereich: internal
+summary: "Aufbau des Sidebar-Hubs und der vier austauschbaren Bild-Backends."
+---
+
 # Aufbau von local-image-generator
 
 Ein Sidebar-Hub mit zwei Reitern (Generate, History) vor vier austauschbaren Backends. `obsidian/app.ts` routet nach `settings.engine` (`EngineChoice`: `builtin`, `server`, `comfy`, `playground`); alle Backends implementieren `ImageBackend` (`core/txt2img.ts`, kompatibel zu `yijing-oracle`).

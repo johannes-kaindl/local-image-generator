@@ -1,3 +1,9 @@
+---
+plugin: local-image-generator
+bereich: internal
+summary: "Was gegen einen Mock geprüft ist, ist spezifiziert — nicht getestet."
+---
+
 # GUI-Smoke
 
 Was gegen einen Mock geprüft ist, ist spezifiziert — nicht getestet. Die vitest-Suite deckt die Rechenlogik ab (Tokenizer, Rezepte, ViewModel, Frontmatter); sie sieht strukturell nicht, ob das Ergebnis auch im DOM ankommt, ob ein Knopf feuert, ob eine Notiz im Vault landet. Diese Naht zum Host prüft `scripts/gui-smoke.ts` gegen ein **laufendes** Obsidian (CORE-TEST-02 b).

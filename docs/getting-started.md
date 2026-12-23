@@ -1,3 +1,9 @@
+---
+plugin: local-image-generator
+bereich: tutorial
+summary: "This walk-through takes you from a fresh install to your first generated image, using the built-in engine."
+---
+
 # Getting started
 
 This walk-through takes you from a fresh install to your first generated image, using the built-in engine. It needs about ten minutes plus the model download (≈ 2.6 GB for the default model, SD-Turbo). Nothing else has to be installed.

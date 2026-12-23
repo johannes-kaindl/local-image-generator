@@ -1,3 +1,9 @@
+---
+plugin: local-image-generator
+bereich: internal
+summary: "Verdichtete Design-Essenz zu den Regeln im Kern (AGENTS.md) und in .claude/rules/; die Herleitungen liegen im Coding-Cockpit des Maintainers."
+---
+
 # Entscheidungen in local-image-generator — das Warum
 
 Verdichtete Design-Essenz zu den Regeln im Kern (`AGENTS.md`) und in `.claude/rules/`; die Herleitungen liegen im Coding-Cockpit des Maintainers. Vor dem Übernehmen einer Altentscheidung gilt Johannes' Regel: Grund aufsuchen, messen, ob er heute trägt, Ergebnis melden.
