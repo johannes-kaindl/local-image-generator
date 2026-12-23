@@ -1,0 +1,18 @@
+{
+  "_hinweis": "Beispieldaten der Store-Aufnahmen (scripts/listing.ts). Harmlose Motive ohne Personen, Marken und Kuenstlernamen. `saat` wird nach dem Lauf `--only probe` von Hand auf den besten Wert gesetzt.",
+  "motive": {
+    "lighthouse": { "prompt": "a lighthouse at dawn", "stil": null, "saat": 604212883 },
+    "lighthouse-watercolor": { "prompt": "a lighthouse at dawn", "stil": "Watercolor", "saat": 604212883 },
+    "sumie": { "prompt": "a mountain lake", "stil": "Sumi-e", "saat": 331920475 },
+    "watercolor": { "prompt": "a paper boat on a pond", "stil": "Watercolor", "saat": 118204553 },
+    "photo": { "prompt": "pears on a wooden table", "stil": "Photo", "saat": 920114307 },
+    "oil": { "prompt": "a tree on a green hill", "stil": "Oil", "saat": 450873219 }
+  },
+  "probe_saaten": {
+    "lighthouse": [604212883, 1455058787, 71830264, 2024101000],
+    "sumie": [331920475, 88214067, 1500420133, 270611948],
+    "watercolor": [118204553, 640092177, 1873350021, 52998410],
+    "photo": [920114307, 301775648, 1184206690, 7740215],
+    "oil": [450873219, 99120364, 1620438871, 213907555]
+  }
+}
