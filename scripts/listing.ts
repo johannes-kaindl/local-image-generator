@@ -33,10 +33,10 @@ const NOTIZ_IM_HINTERGRUND = "Field-notes.md";
 const SEQUENZ = "stil-erzeugen";
 /**
  * Sequenz, in CSS-Pixeln: `breite` der Seitenleiste, `hoehe` des Ausschnitts (Reiter bis Unterkante des Panels, ohne den Leerraum darunter).
- * Gemessen am Fehlerbild vom 2026-12-23 (320 breit): Prompt-Oberkante bis Status-Unterkante rund 363 px, Platz fuer das Panel 333 px.
- * Bei 360 stehen die Stile in einer Zeile; 408 Hoehe lassen dem Panel rund 377 px.
+ * Bei 430 passt `Sketch…` mit in die Zeile von `Reference` und `Choose…` (rechnerisch ab rund 408); das spart die rund 37 px, die bei 360 die
+ * Leerzeile "Enter a prompt and press Generate." unten durchgeschnitten haben. Der Ausschnitt ist dann rund 406 breit (Grenze 438).
  */
-const CLIP_BLATT = { breite: 360, hoehe: 408 };
+const CLIP_BLATT = { breite: 430, hoehe: 408 };
 /** Seitenleiste je Standbild. 280: ein Bildausschnitt bleibt unter 507 Aufnahmepixeln (Kasten `vorher-nachher`). */
 const LEISTE_ERGEBNIS = 320;
 const LEISTE_BILD = 280;
@@ -139,7 +139,7 @@ async function rollen(cdp: Cdp, muss: string[], sauber: boolean, bleiben = false
       s.scrollTop = y;
       const b = s.getBoundingClientRect();
       if (!muss.every((e) => { const q = e.getBoundingClientRect(); return q.top >= b.top - 1 && q.bottom <= b.bottom + 1; })) continue;
-      const schnitt = !${sauber} ? [] : [...s.querySelectorAll("button, .lig-label, .lig-status-text, .lig-model-info, textarea, input")].filter((e) => {
+      const schnitt = !${sauber} ? [] : [...s.querySelectorAll("button, .lig-label, .lig-status-text, .lig-model-info, .lig-empty > div, textarea, input")].filter((e) => {
         const q = e.getBoundingClientRect();
         return q.height > 1 && ((q.top < b.top - 1 && q.bottom > b.top + 1) || (q.top < b.bottom - 1 && q.bottom > b.bottom + 1));
       }).map((e) => e.textContent.trim() || e.className);
@@ -401,6 +401,10 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft, fixture: string[]): Promise
   await eintragen(cdp, v, false);
   await rollen(cdp, [".lig-chips", ".lig-generate"], true);
   await liegtIn(cdp, box, ".lig-generate");
+  // Die Leerzeile steht bis zum Klick unten im Fenster und darf nicht durchgeschnitten sein.
+  await liegtIn(cdp, box, ".lig-empty > div");
+  const leer = await rechteck(cdp, ".lig-empty > div") as Rect;
+  console.log(`      · Ausschnitt ${Math.round(box.width)} × ${Math.round(box.height)}, unter der Leerzeile ${Math.round(box.y + box.height - leer.y - leer.height)} px`);
   const klicks: { key: string; x: number; y: number }[] = [];
   const klick = async (key: string, ausdruck: string): Promise<void> => {
     const p = await klickAuf(cdp, ausdruck, key);
