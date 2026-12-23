@@ -1,6 +1,6 @@
 # Contributing to Local Image Generator
 
-Thanks for your interest in improving **Local Image Generator**, an Obsidian plugin. Generate images right in your vault — built-in SD-Turbo on your GPU, your local Draw Things / A1111 / ComfyUI server, or Apple's Image Playground on mobile. Private, on-device, no cloud.
+Thanks for your interest in improving **Local Image Generator**, an Obsidian plugin. Generate images right in your vault — built-in SD-Turbo on your GPU, your own Draw Things / A1111 / ComfyUI server, or Apple's Image Playground on mobile.
 
 Bug reports, fixes, documentation and feature ideas are all welcome. Before you start, please skim [`AGENTS.md`](AGENTS.md) in the repo root: it holds the architecture and the engineering conventions. This document is the contributor-facing summary. Deviate when you have a good reason, and say why in the pull request.
 

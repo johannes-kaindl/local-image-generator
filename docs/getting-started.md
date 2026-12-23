@@ -4,7 +4,7 @@ This walk-through takes you from a fresh install to your first generated image, 
 
 ## 1. Install and enable the plugin
 
-Follow one of the [install routes in the README](https://github.com/johannes-kaindl/local-image-generator/blob/main/README.md#installation), then enable **Local Image Generator** under **Settings → Community plugins**. The plugin is desktop-only.
+Follow one of the [install routes in the README](https://github.com/johannes-kaindl/local-image-generator/blob/main/README.md#installation), then enable **Local Image Generator** under **Settings → Community plugins**. This walk-through is for desktop Obsidian; on a phone, use [Image Playground](https://github.com/johannes-kaindl/local-image-generator/blob/main/README.md#setting-up-image-playground-mobile) instead.
 
 ## 2. Open the generator
 
@@ -37,5 +37,5 @@ Every run is kept in the **History** tab, from where a click loads the recipe ba
 ## Where to go next
 
 - Start from an image you already have: pick one under **Reference** and set **Change strength**.
-- Use a server (Draw Things, AUTOMATIC1111, Forge, SD.Next) or your own ComfyUI workflow: switch **Engine** under **Settings → Local Image Generator**. The README has a section on [setting up a server](https://github.com/johannes-kaindl/local-image-generator/blob/main/README.md#setting-up-a-server-optional).
+- Use a server (Draw Things, AUTOMATIC1111, Forge, SD.Next), your own ComfyUI workflow or, on a phone, Image Playground: switch **Engine** under **Settings → Local Image Generator**. The README has a section on [setting up a server](https://github.com/johannes-kaindl/local-image-generator/blob/main/README.md#setting-up-a-server-optional).
 - Something went wrong? [Troubleshooting](troubleshooting.md).
