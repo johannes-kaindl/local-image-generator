@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.29.3] — 2026-12-23
+
 ### Fixed
 
 - Docs: name every network connection, including ComfyUI mode and the reachability check on load.
