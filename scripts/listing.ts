@@ -67,9 +67,17 @@ async function warte(cdp: Cdp, ausdruck: string, was: string, frist = 15_000, ta
   throw new Error(`${was}: nach ${Math.round(frist / 1000)} s nicht eingetreten`);
 }
 
+/** Ein Mausklick wie von Hand. Liegt die Mitte des Ziels ausserhalb des Fensters oder unter etwas anderem, ginge er ins Leere: dann sofort rot. */
 async function klickAuf(cdp: Cdp, ausdruck: string, was: string): Promise<{ x: number; y: number }> {
-  const p = await cdp.evaluate<{ x: number; y: number } | null>(`const e = ${ausdruck}; if (!e || e.disabled) return null; const r = e.getBoundingClientRect(); return r.width > 1 ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null;`);
+  const p = await cdp.evaluate<{ x: number; y: number; trifft: boolean; statt: string; fenster: string } | null>(`
+    const e = ${ausdruck}; if (!e || e.disabled) return null;
+    const r = e.getBoundingClientRect(); if (r.width <= 1) return null;
+    const x = r.x + r.width / 2, y = r.y + r.height / 2;
+    const oben = document.elementFromPoint(x, y);
+    return { x, y, trifft: !!oben && e.contains(oben), statt: oben ? String(oben.className || oben.tagName) : "nichts (ausserhalb des Fensters)", fenster: window.innerWidth + " × " + window.innerHeight };
+  `);
   if (!p) throw new Error(`${was}: Klickziel fehlt oder ist gesperrt`);
+  if (!p.trifft) throw new Error(`${was}: Klick bei ${Math.round(p.x)}/${Math.round(p.y)} traefe das Ziel nicht (dort liegt: ${p.statt}; Fenster ${p.fenster})`);
   const m = { x: p.x, y: p.y, button: "left", clickCount: 1 };
   await cdp.send("Input.dispatchMouseEvent", { ...m, type: "mouseMoved", button: "none" });
   await cdp.send("Input.dispatchMouseEvent", { ...m, type: "mousePressed" });
@@ -113,14 +121,17 @@ const ROLLER = `${PANEL}.querySelector(".okit-hub-panel:not(.is-hidden)")`;
 /**
  * Das Panel wie mit dem Rad so weit rollen, dass alles aus `muss` ganz sichtbar ist. Mit `sauber` darf dabei kein Knopf und keine Beschriftung
  * am Rand durchgeschnitten sein; gibt es keine solche Stellung, endet der Lauf rot und nennt, was angeschnitten waere.
+ * Mit `bleiben` gilt die jetzige Stellung, wenn sie schon passt (sonst spraenge die Sequenz).
  */
-async function rollen(cdp: Cdp, muss: string[], sauber: boolean): Promise<void> {
+async function rollen(cdp: Cdp, muss: string[], sauber: boolean, bleiben = false): Promise<void> {
   const r = await cdp.evaluate<{ ok: boolean; rest: string[] }>(`
     const s = ${ROLLER};
     const muss = ${JSON.stringify(muss)}.map((q) => s.querySelector(q));
     if (muss.some((e) => !e)) return { ok: false, rest: ["Element fehlt"] };
     let rest = ["nichts passt"];
-    for (let y = 0; y <= s.scrollHeight - s.clientHeight + 1; y += 2) {
+    const stellen = ${bleiben} ? [s.scrollTop] : [];
+    for (let y = 0; y <= s.scrollHeight - s.clientHeight + 1; y += 2) stellen.push(y);
+    for (const y of stellen) {
       s.scrollTop = y;
       const b = s.getBoundingClientRect();
       if (!muss.every((e) => { const q = e.getBoundingClientRect(); return q.top >= b.top - 1 && q.bottom <= b.bottom + 1; })) continue;
@@ -134,6 +145,21 @@ async function rollen(cdp: Cdp, muss: string[], sauber: boolean): Promise<void> 
     return { ok: false, rest };
   `);
   if (!r.ok) throw new Error(`keine Rollstellung mit ${muss.join(", ")} ganz im Fenster: ${r.rest.join(", ")}`);
+}
+
+const stilGewaehlt = (name: string): string => `${chip(name)}?.classList.contains("is-active")`;
+
+/** Chip klicken (rollt ihn vorher ins Sichtbare) und pruefen, dass das Panel den Stil als gewaehlt zeigt. */
+async function stilWaehlen(cdp: Cdp, name: string, klick: () => Promise<unknown>): Promise<void> {
+  await rollen(cdp, [".lig-chips"], false, true);
+  await klick();
+  await warte(cdp, stilGewaehlt(name), `Stil ${name} ist nach dem Klick nicht gewaehlt`, 3_000, 50);
+}
+
+/** `Generate` klicken und pruefen, dass der Lauf wirklich begonnen hat (oder schon ein Bild da ist). */
+async function starten(cdp: Cdp, klick: () => Promise<unknown>): Promise<void> {
+  await klick();
+  await warte(cdp, `${PLUGIN}.state.run.kind !== "idle" || ${PLUGIN}.state.image !== null`, "Generate wurde geklickt, aber keine Erzeugung laeuft", 5_000, 50);
 }
 
 /** Vorheriges Ergebnis wegnehmen und Prompt, Stil und Seed wie ein Nutzer setzen. */
@@ -150,7 +176,7 @@ async function eintragen(cdp: Cdp, v: Vorgabe, mitStil: boolean): Promise<void> 
     feld.blur(); saat.blur();
     return true;
   `);
-  if (v.stil !== null && mitStil) await klickAuf(cdp, chip(v.stil), `Chip ${v.stil}`);
+  if (v.stil !== null && mitStil) await stilWaehlen(cdp, v.stil, () => klickAuf(cdp, chip(v.stil as string), `Chip ${v.stil}`));
   await zeigerWeg(cdp);
   await sleep(300);
 }
@@ -188,6 +214,7 @@ async function bildPruefen(cdp: Cdp): Promise<void> {
 /** `Create` mit "Image + note" wie ein Nutzer; die Notiz muss Prompt und Seed tragen und auf eine vorhandene PNG zeigen. */
 async function notizPruefen(cdp: Cdp, prompt: string, saat: number): Promise<Lauf> {
   const vorher = await cdp.evaluate<string[]>("return app.vault.getFiles().map((f) => f.path);");
+  await rollen(cdp, [".lig-actions"], false, true);
   await klickAuf(cdp, `[...${PANEL}.querySelectorAll(".lig-actions button")].find((e) => e.textContent.trim() === "Create")`, "Create");
   await zeigerWeg(cdp);
   const neu = `app.vault.getFiles().filter((f) => !${JSON.stringify(vorher)}.includes(f.path))`;
@@ -210,7 +237,8 @@ async function erzeuge(cdp: Cdp, v: Vorgabe): Promise<Lauf> {
   await eintragen(cdp, v, true);
   const prompt = await promptIm(cdp);
   if (v.stil !== null && prompt === v.prompt) throw new Error(`Chip ${v.stil} hat den Prompt nicht veraendert`);
-  await klickAuf(cdp, im(".lig-generate"), "Generate");
+  await rollen(cdp, [".lig-generate"], false, true);
+  await starten(cdp, () => klickAuf(cdp, im(".lig-generate"), "Generate"));
   await zeigerWeg(cdp);
   await aufBildWarten(cdp);
   await bildPruefen(cdp);
@@ -222,6 +250,7 @@ async function aufraeumen(cdp: Cdp, fixture: string[]): Promise<void> {
   await cdp.evaluate(`
     for (const f of app.vault.getFiles()) if (!${JSON.stringify(fixture)}.includes(f.path)) await app.vault.delete(f);
     const p = ${PLUGIN}; p.settings.history = []; await p.saveSettings(); p.state.image = null;
+    document.querySelectorAll(".notice").forEach((n) => n.remove());
     return true;
   `);
 }
@@ -356,7 +385,7 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft, fixture: string[]): Promise
   };
   const schritte: Schritt[] = [
     { key: v.stil, kind: "key", target: "chips", halt: 0.6, aktion: async () => {
-      await klick(v.stil as string, chip(v.stil as string));
+      await stilWaehlen(cdp, v.stil as string, () => klick(v.stil as string, chip(v.stil as string)));
       await warte(cdp, `${im(".lig-prompt:not(.lig-negative)")}.value !== ${JSON.stringify(v.prompt)}`, "Stil im Prompt");
     } },
     { key: "Generate", kind: "key", target: "generate", halt: 0, aktion: async () => {
@@ -366,11 +395,12 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft, fixture: string[]): Promise
         const uhr = window.setInterval(() => { if (${NEUES_BILD}) { window.__listing.t1 = performance.now(); window.clearInterval(uhr); } }, 50);
         return true;
       `);
-      await klick("Generate", im(".lig-generate"));
+      if (!(await cdp.evaluate<boolean>(`return !!${stilGewaehlt(v.stil as string)};`))) throw new Error(`Stil ${v.stil} ist vor Generate nicht gewaehlt`);
+      await starten(cdp, () => klick("Generate", im(".lig-generate")));
     } },
     { key: "laeuft", kind: "key", target: "status", halt: 0, aktion: async () => {
       await warte(cdp, `/Starting|Loading|Generating/.test(${im(".lig-status-text")}.textContent)`, "Statuszeile waehrend des Laufs", 20_000, 50);
-      await rollen(cdp, [".lig-generate", ".lig-status"], true);
+      await rollen(cdp, [".lig-generate", ".lig-status"], true, true);
       await liegtIn(cdp, box, ".lig-status");
     } },
     { key: "Bild", kind: "key", target: "bild", halt: 0.6, aktion: async () => {
