@@ -15,4 +15,6 @@ The [README](https://github.com/johannes-kaindl/local-image-generator/blob/main/
 
 ---
 
+[`internal/ideas.md`](internal/ideas.md) (German) collects ideas that are not built.
+
 `SMOKE.md` holds maintainer material (the GUI smoke checklist) and is not user documentation.
