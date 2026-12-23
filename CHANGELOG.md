@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- Requires Obsidian 1.16.2 or later.
+
+### Fixed
+
+- Docs and plugin description now say where images are computed for each engine (Apple may use Private Cloud Compute for Image Playground) and no longer call every mode on-device; all four engines are listed.
+
 ## [0.29.1] — 2026-12-22
 
 ### Changed
