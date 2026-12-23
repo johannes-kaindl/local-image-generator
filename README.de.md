@@ -307,7 +307,7 @@ Jede Datei wird vor der Verwendung gegen eine im Plugin hinterlegte SHA-256 gepr
 
 **Wo liegen die Modelle?** Einmal je Obsidian-Profil, nicht je Vault: Die Modelle und die ONNX-Laufzeit liegen in der Cache-API des Browsers im Obsidian-Profil, jeder Vault, den du in diesem Profil öffnest, nutzt also dieselbe Kopie (SD-Turbo ≈ 2,6 GB, SDXL-Turbo ≈ 7,1 GB; die Laufzeit teilen sich beide). Sie liegen nicht im Vault-Ordner, Obsidian Sync nimmt sie deshalb nicht auf deine anderen Geräte mit — jedes Gerät lädt einmal. **Entfernen** in den Einstellungen löscht die Dateien des gewählten Modells wieder (die Rückfrage nennt ihre Größe) und lässt die geteilte Laufzeit stehen. Der Speicherort lässt sich nicht auf einen Ordner deiner Wahl verlegen, weil die Cache-API auf keinen Ordner zeigen kann. Im Server-Modus lädt das Plugin nichts und nutzt die Modelle, die dein Draw Things, AUTOMATIC1111, Forge, SD.Next oder ComfyUI schon hat.
 
-Die Download-Quelle ist die einzige Netzwerkverbindung der eingebauten Engine. Im Server-Modus ist die einzige Verbindung der Server-Endpunkt, den du konfigurierst — und das nur beim Generieren, beim Verbindungstest und beim Abfragen des Fortschritts. Kein anderer Netzzugriff, keine Telemetrie.
+Die Download-Quelle ist die einzige Netzwerkverbindung der eingebauten Engine. Im Server- und im ComfyUI-Modus verbindet sich das Plugin mit dem Bildserver, den du gewählt hast: mit der Adresse aus den Einstellungen oder mit den Bild-Endpunkten des LLM Endpoint Managers, falls er installiert ist. Das geschieht beim Erzeugen, Bearbeiten und Hochskalieren (eine Vorlage wird mitgeschickt), während eines Laufs und um zu prüfen, ob der Server antwortet: beim Laden des Plugins, nach einem Wechsel von Engine oder Adresse, nach einem fehlgeschlagenen Lauf und beim Klick auf **Verbindung testen**. Mit Image Playground stellt das Plugin selbst keine Anfrage, es gibt den Prompt an den Kurzbefehl. Keine Telemetrie.
 
 - Mit der eingebauten Engine verlassen Prompts und erzeugte Bilder deinen Rechner nie; für die anderen Modi siehe den Anfang dieser Seite.
 - Erzeugte Bilder werden als normale Anhänge in deinem Vault gespeichert, genau wie ein Bild, das du selbst hinzufügst. Der Verlauf (Prompts, Seeds, Einstellungen) liegt in der lokalen Datendatei des Plugins, ebenfalls auf deinem Rechner.
@@ -316,7 +316,7 @@ Die Download-Quelle ist die einzige Netzwerkverbindung der eingebauten Engine. I
 ## Datenschutz
 
 - **Keine Telemetrie.** Das Plugin erhebt, überträgt und meldet keinerlei Nutzungsdaten, Prompts oder Bilder.
-- **Kein Netzzugriff** außer (a) dem Modell-Download, den du selbst anstößt, von der in den Einstellungen gezeigten Download-Quelle, und (b) im Server-Modus dem lokalen Server-Endpunkt, den du konfigurierst. Ohne deinen Klick wird nichts geholt.
+- **Kein Netzzugriff** außer (a) dem Modell-Download, den du selbst anstößt, von der in den Einstellungen gezeigten Download-Quelle, und (b) im Server- und ComfyUI-Modus dem Bildserver, den du gewählt hast (siehe [Wie Netzwerk und Speicher genutzt werden](#wie-netzwerk-und-speicher-genutzt-werden), mit der Erreichbarkeitsprüfung beim Laden des Plugins). Image Playground läuft über Apples Kurzbefehle-App, siehe oben auf dieser Seite.
 
 ## Modell & Lizenzen
 

@@ -319,7 +319,7 @@ Every file is checked against a SHA-256 pinned in the plugin before it is used; 
 
 **Where are the models stored?** Once per Obsidian profile, not per vault: the models and the ONNX runtime sit in the browser's Cache API inside Obsidian's profile, so every vault you open in that profile shares the same copy (SD-Turbo ≈ 2.6 GB, SDXL-Turbo ≈ 7.1 GB; the runtime is shared by both). They are not in the vault folder, so Obsidian Sync does not carry them to your other devices — each device downloads once. **Remove** in the settings deletes the active model's files again (the confirmation shows their size) and leaves the shared runtime in place. The storage place cannot be moved to a folder of your choice, because the Cache API cannot point at one. In server mode the plugin downloads nothing and uses the models your Draw Things, AUTOMATIC1111, Forge, SD.Next or ComfyUI already has.
 
-The download source is the only network connection the built-in engine makes. In server mode, the only connection is to the server endpoint you configure, and only when you generate, test the connection, or the panel polls progress. No other network access, no telemetry.
+The download source is the only network connection the built-in engine makes. In Server and ComfyUI mode the plugin connects to the image server you chose: the address in the settings, or the image endpoints of the LLM Endpoint Manager if that is installed. It does so when you generate, edit or upscale (a reference or template image is sent along), while a run is in progress, and to check that the server answers: when the plugin loads, after you change the engine or the address, after a failed run and when you click **Test connection**. With Image Playground the plugin makes no request itself; it hands the prompt to the Shortcut. No telemetry.
 
 - With the built-in engine, prompts and generated images never leave your machine; for the other modes see the top of this page.
 - Generated images are saved as normal attachments inside your vault, exactly like any image you'd add yourself. Generation history (prompts, seeds, settings) is stored in the plugin's own local data file, also on your machine.
@@ -328,7 +328,7 @@ The download source is the only network connection the built-in engine makes. In
 ## Privacy
 
 - **No telemetry.** The plugin does not collect, transmit, or phone home any usage data, prompts, or images.
-- **No network access** other than (a) the model download you start yourself, from the download source shown in the settings, and (b) in server mode, the local server endpoint you configure. Nothing is fetched without your click.
+- **No network access** other than (a) the model download you start yourself, from the download source shown in the settings, and (b) in Server and ComfyUI mode, the image server you chose (see [How network and storage are used](#how-network-and-storage-are-used), including the reachability check when the plugin loads). Image Playground goes through Apple's Shortcuts app, see the top of this page.
 
 ## Model & licenses
 
