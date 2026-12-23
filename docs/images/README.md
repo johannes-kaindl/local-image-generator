@@ -69,6 +69,6 @@ Built-in engine with SD-Turbo only, default dark theme, desktop only. Prompts, s
 | `vorher`, `nachher` | The same lighthouse with the same seed, without and with the **Watercolor** chip; the picture only. |
 | `bedienung` | A real result note: prompt and seed as properties, the picture below. |
 | `sumie`, `watercolor`, `photo`, `oil` | One picture per style chip; the picture only. |
-| `stil-erzeugen/` (sequence) | Sidebar 320 × 408: click **Watercolor**, click **Generate**, the status line while computing, then the whole picture. The waiting time from click to picture is measured in the renderer and stored as `wartezeit_ms` in `sequenz.json`; the README caption names that value. |
+| `stil-erzeugen/` (sequence) | Sidebar 360 px wide, window from the tabs down, 408 px high: click **Watercolor**, click **Generate**, the status line while computing, then the whole picture. The waiting time from click to picture is measured in the renderer and stored as `wartezeit_ms` in `sequenz.json`; the README caption names that value. |
 
 What the run needs: a built plugin, `npm run shots -- --setup`, an own second Obsidian instance with its own profile and port, and `dist-assets/` with the SD-Turbo conversion (`npm run assets`). `scripts/mock-assets.mjs` serves those files on port 7862 as a child process of the driver (`MOCK_ASSETS_PORT` overrides); despite its name it is a plain file server, and the plugin checks every file against its SHA-256. No image server, no network.

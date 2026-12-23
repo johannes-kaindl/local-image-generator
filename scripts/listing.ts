@@ -31,8 +31,12 @@ const OUT_DIR = "out/listing";
 const DATEN = "docs/images/fixture/listing/motive.json";
 const NOTIZ_IM_HINTERGRUND = "Field-notes.md";
 const SEQUENZ = "stil-erzeugen";
-/** Sequenz: Seitenleiste in CSS-Pixeln. Schmal und hoch (Vorlage: hoechstens rund 438 × 408). */
-const CLIP_BLATT = { breite: 320, hoehe: 408 };
+/**
+ * Sequenz, in CSS-Pixeln: `breite` der Seitenleiste, `hoehe` des Ausschnitts (Reiter bis Unterkante des Panels, ohne den Leerraum darunter).
+ * Gemessen am Fehlerbild vom 2026-12-23 (320 breit): Prompt-Oberkante bis Status-Unterkante rund 363 px, Platz fuer das Panel 333 px.
+ * Bei 360 stehen die Stile in einer Zeile; 408 Hoehe lassen dem Panel rund 377 px.
+ */
+const CLIP_BLATT = { breite: 360, hoehe: 408 };
 /** Seitenleiste je Standbild. 280: ein Bildausschnitt bleibt unter 507 Aufnahmepixeln (Kasten `vorher-nachher`). */
 const LEISTE_ERGEBNIS = 320;
 const LEISTE_BILD = 280;
@@ -364,18 +368,38 @@ async function liegtIn(cdp: Cdp, box: Rect, selektor: string): Promise<void> {
   }
 }
 
+/** Reiter bis Unterkante des Panels: das ist im Clip das Fenster. */
+const clipRect = (cdp: Cdp): Promise<Rect> =>
+  cdp.evaluate<Rect>(`const oben = ${PANEL}.querySelector(".okit-hub-tab").getBoundingClientRect().top; const r = ${ROLLER}.getBoundingClientRect(); return { x: r.x, y: oben, width: r.width, height: r.bottom - oben };`);
+
+/** Die Seitenleiste so hoch machen, dass Reiter und Panel zusammen `CLIP_BLATT.hoehe` sind; der Innenabstand darunter zaehlt nicht mit. */
+async function clipLeiste(cdp: Cdp): Promise<Rect> {
+  await leiste(cdp, CLIP_BLATT.breite, CLIP_BLATT.hoehe);
+  const aussen = await cdp.evaluate<number>(`return ${PANEL}.getBoundingClientRect().height;`);
+  const rand = Math.round(aussen - (await clipRect(cdp)).height);
+  await leiste(cdp, CLIP_BLATT.breite, CLIP_BLATT.hoehe + rand);
+  const box = await clipRect(cdp);
+  if (Math.abs(box.height - CLIP_BLATT.hoehe) > 2 || box.width > 438) throw new Error(`Clipfenster ist ${Math.round(box.width)} × ${Math.round(box.height)} statt hoechstens 438 × ${CLIP_BLATT.hoehe}`);
+  return box;
+}
+
+/** Messwert fuers Log: wie viel Platz Prompt bis Status brauchen und wie viel das Panel hat. */
+async function hoeheMessen(cdp: Cdp): Promise<void> {
+  const m = await cdp.evaluate<{ braucht: number; hat: number }>(`return { braucht: Math.round(${im(".lig-status")}.getBoundingClientRect().bottom - ${im(".lig-prompt:not(.lig-negative)")}.getBoundingClientRect().top), hat: Math.round(${ROLLER}.clientHeight) };`);
+  console.log(`      · Prompt bis Status ${m.braucht} px, Panel ${m.hat} px`);
+}
+
 /** Stil waehlen, Generate, Wartezeit, fertiges Bild. Die Wartezeit misst der Renderer vom Klick bis zum Bild. */
 async function sequenz(cdp: Cdp, herkunft: Herkunft, fixture: string[]): Promise<string> {
   const v = vorgabe("lighthouse-watercolor");
   if (v.stil === null) throw new Error("die Sequenz braucht einen Stil");
-  await leiste(cdp, CLIP_BLATT.breite, CLIP_BLATT.hoehe);
+  await clipLeiste(cdp);
   // Aufwaermlauf: sonst misst die Sequenz das einmalige Laden in die GPU mit.
   await erzeuge(cdp, vorgabe("lighthouse"));
   await aufraeumen(cdp, fixture);
-  await leiste(cdp, CLIP_BLATT.breite, CLIP_BLATT.hoehe);
+  const box = await clipLeiste(cdp);
   await eintragen(cdp, v, false);
   await rollen(cdp, [".lig-chips", ".lig-generate"], true);
-  const box = await cdp.evaluate<Rect>(`const r = ${PANEL}.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height };`);
   await liegtIn(cdp, box, ".lig-generate");
   const klicks: { key: string; x: number; y: number }[] = [];
   const klick = async (key: string, ausdruck: string): Promise<void> => {
@@ -400,6 +424,7 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft, fixture: string[]): Promise
     } },
     { key: "laeuft", kind: "key", target: "status", halt: 0, aktion: async () => {
       await warte(cdp, `/Starting|Loading|Generating/.test(${im(".lig-status-text")}.textContent)`, "Statuszeile waehrend des Laufs", 20_000, 50);
+      await hoeheMessen(cdp);
       await rollen(cdp, [".lig-generate", ".lig-status"], true, true);
       await liegtIn(cdp, box, ".lig-status");
     } },
