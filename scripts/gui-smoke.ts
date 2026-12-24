@@ -3371,7 +3371,7 @@ async function runComfyTaskChecks(cdp: Cdp, generateTimeoutMs: number): Promise<
   const graph52 = mockComfyState()?.graph ?? {};
   const lora = Object.values(graph52).some((n) => (n as { inputs?: Record<string, unknown> }).inputs?.lora_name === "pixel-art-xl.safetensors");
   const erwOptionen = ["flux3-klein.api.json", "sdxl-base.api.json", "sdxl-pixel-art.api.json"];
-  const ok52 = JSON.stringify(dom.tasks) === JSON.stringify(["txt2img", "edit", "upscale"]) && JSON.stringify(dom.options) === JSON.stringify(erwOptionen)
+  const ok52 = JSON.stringify(dom.tasks) === JSON.stringify(["txt2img", "edit", "inpaint", "references", "upscale"]) && JSON.stringify(dom.options) === JSON.stringify(erwOptionen)
     && dom.selected === "flux3-klein.api.json" && gewaehlt === "sdxl-pixel-art.api.json" && lauf52?.workflow === "sdxl-pixel-art.api.json" && lora;
   record(N52, ok52, `Schalter [${dom.tasks.join(", ")}] · Dropdown [${dom.options.join(", ")}], gewählt „${dom.selected}“ · nach Wechsel gespeichert „${gewaehlt}“ · Lauf-Workflow „${String(lauf52?.workflow)}“ · LoRA im empfangenen Graphen: ${String(lora)}`);
 
