@@ -58,6 +58,20 @@ Each entry starts with what you see — the wording is the plugin's own English 
 
 **Fix:** start the server and enable its API (Draw Things: switch on the API server in its settings; AUTOMATIC1111 and Forge: launch with `--api`). Then press **Test connection** in the settings, or **Retry** in the panel. A server that is up shows "Server OK — model: …".
 
+A server that requires an API key also looks unreachable: the plugin sends no key, not even one stored in the LLM Endpoint Manager.
+
+## The chosen endpoint is not used
+
+> The chosen endpoint is switched off in the LLM Endpoint Manager. Switch it on there, or pick another one in this plugin's settings.
+
+> The endpoint chosen in this plugin no longer exists in the LLM Endpoint Manager. Pick another one in this plugin's settings.
+
+> The endpoint chosen in the LLM Endpoint Manager needs an API key that isn't stored yet. Enter it in the manager's settings, not in this plugin.
+
+**Cause:** you picked a particular endpoint, and the LLM Endpoint Manager cannot offer it right now. The plugin does not switch to another one, so your prompt goes nowhere else.
+
+**Fix:** do what the message says, or set **Endpoint** in this plugin's settings to *automatic (first reachable)*.
+
 ## No ComfyUI at this address
 
 > No ComfyUI at this address (default port 8188, or 8000 in the ComfyUI desktop app) — is it running?
@@ -68,7 +82,7 @@ Each entry starts with what you see — the wording is the plugin's own English 
 
 ## The workflow is not accepted
 
-The **Workflow folder** holds workflows exported from ComfyUI in API format (`.json`). The settings list every file with its role — generate, edit or upscale — or with the reason it is not usable:
+The **Workflow folder** holds workflows exported from ComfyUI in API format (`.json`). The settings list every file with its role (generate, edit, variation, sketch, inpaint, references or upscale) or with the reason it is not usable. The README describes [the shape each task needs](https://github.com/johannes-kaindl/local-image-generator/blob/main/README.md#comfyui-tasks).
 
 | Message | Cause and fix |
 |---|---|
@@ -76,11 +90,13 @@ The **Workflow folder** holds workflows exported from ComfyUI in API format (`.j
 | Not a workflow: expected an object of nodes. Export from ComfyUI with 'Save (API format)', not the normal save. | Use **Save (API format)** in ComfyUI. |
 | No sampler found — no node takes positive, negative and latent_image together. | The plugin looks for one sampler node; without it there is nothing to fill in. |
 | Several samplers found (…). Refiner chains aren't supported — the plugin can't tell which one to fill in. | Reduce the workflow to a single sampler. |
+| The sampler's … input points to node …, which doesn't exist. | The file is incomplete. Export it again. |
 | This sampler has no steps field … | Use a sampler with a `steps` field (for example KSampler). |
 | The latent node carries no width/height … Use EmptyLatentImage as the sampler's latent_image. | Feed the sampler from an **EmptyLatentImage** node. |
-| Several image inputs found (…). | An edit or upscale workflow takes exactly one **Load Image** node — the plugin fills it with the template image. |
-| The image reaches the sampler through VAEEncode (img2img with denoise). … | img2img with denoise isn't supported in ComfyUI mode yet. For editing by instruction use an edit workflow such as `flux3-klein-edit.api.json`. |
-| ControlNet workflows aren't supported yet. | Remove the ControlNet nodes, or use the workflow outside the plugin. |
+| Several image inputs found (…). Editing fills one LoadImage; several reference images need a prompt node all of them reach, inpainting one LoadImage and one LoadImageMask. | The plugin cannot tell what the images are for. Use one **Load Image** node to edit, vary, sketch or upscale. For References, all of them must lead to the sampler, and only one prompt node may feed its positive input; the images do not have to pass through that prompt node. For Inpaint, use one **Load Image** and one **Load Image (as Mask)**. |
+| LoadImageMask must read the red, green or blue channel (not alpha). | Set the **channel** of the mask node to red, green or blue. The plugin uploads the mask as a black and white image without transparency. |
+| The image reaches the sampler through VAEEncode, but the plugin can't run it: the sampler needs a denoise below 1 and no mask. | This is the shape of a variation. Set the sampler's `denoise` below 1; for a region of the image use an inpaint workflow with **Load Image (as Mask)**. |
+| Unsupported ControlNet shape. One apply node with a Canny edge map of the image and an empty latent is needed. | Only sketches with Canny edges run in the plugin. Use one ControlNet apply node fed by a **Canny** node, and an **EmptyLatentImage**. |
 | The image input doesn't reach the sampler's latent_image … | The **Load Image** node is not connected to what the sampler renders from. |
 | No text node feeds the sampler's positive input … | Connect a **CLIP Text Encode** node to the sampler's positive input (through the reference node in an edit workflow). |
 | Several text nodes feed the sampler's positive input (…). … | Edit workflows with their own negative prompt aren't supported; use a zeroed negative (**ConditioningZeroOut**). |
@@ -88,7 +104,51 @@ The **Workflow folder** holds workflows exported from ComfyUI in API format (`.j
 
 An upscale workflow without an **Upscale Image** (`ImageScale`) node between **Load Image** and the upscaler is accepted, but the settings warn: on Apple GPUs the result comes out as horizontal stripes. Put the node in with the image's own size; the plugin sets its width and height to the template image's.
 
-"Workflow folder not found: …" means the folder was moved or deleted; pick it again in the settings. "No valid edit workflow in the workflow folder" (or generate, upscale) means the folder has no usable file for the task chosen in the panel.
+"Workflow folder not found: …" means the folder was moved or deleted; pick it again in the settings. "No valid edit workflow in the workflow folder" (or another task in place of edit) means the folder has no usable file for the task chosen in the panel. A Qwen image edit workflow belongs to **References**, not to Edit, even if it takes only one image.
+
+## The negative prompt is locked
+
+> This workflow has no text node of its own for the negative prompt, so it cannot be used.
+
+**Cause:** in the chosen ComfyUI workflow the sampler's negative input has no text node, for example because it comes from **ConditioningZeroOut**. A negative prompt would have no effect.
+
+**Fix:** choose another workflow, or connect a separate **CLIP Text Encode** node to the sampler's negative input and export the workflow again.
+
+## The mask cannot be painted
+
+> The template is too large for a mask (…, longest edge at most 2048 px). Choose a crop or a smaller image.
+
+**Cause:** the image you want to repaint is larger than the plugin can handle with a mask.
+
+**Fix:** click **Crop…** and pick the part you want, or use a smaller copy of the image.
+
+## The image is too large for Variation or Upscale
+
+> comfy: template too large to redraw (…, longest edge at most 2048 px) — scale it down or choose a crop first
+
+> comfy: template too large to upscale (…, longest edge … px, at most 2048 px) — scale it down or choose a crop first
+
+**Cause:** Variation ("redraw") and Upscale take an image whose longest edge is at most 2048 px. The plugin checks this before it sends anything. The message is in English even if Obsidian runs in another language.
+
+**Fix:** click **Crop…** and pick the part you want, or use a smaller copy of the image.
+
+## The Insert button is locked
+
+> Open a note to insert the image
+
+**Cause:** **Insert** needs a note in editing mode. Without an open note, or in reading mode, the button is locked and shows this text as its tooltip. It is also locked while an image is being generated.
+
+**Fix:** open the note in editing mode and put the cursor where the image should go. If the text appeared as a message after you pressed the button, the image has been saved but not inserted: embed it yourself, or press **Insert** again (this saves it a second time).
+
+## The image is saved but not inserted
+
+> The cursor is in a code block that is never closed; nothing was inserted.
+
+> The cursor is in a code block inside a quote, callout or list. Nothing was written; move the cursor outside it and try again.
+
+**Cause:** the image would break the code block, so the plugin leaves the note as it is. The image itself has been saved; a second message names the file.
+
+**Fix:** put the cursor outside the code block and embed the saved image yourself, or press **Insert** again (this saves the image a second time).
 
 ## Nothing happens when I press Generate
 

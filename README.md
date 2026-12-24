@@ -4,10 +4,10 @@ Generate images inside Obsidian — on your own machine with the built-in engine
 
 - **Built-in (default):** a model runs **on your GPU inside Obsidian** via WebGPU — pick one in the settings. **SD-Turbo** (≈ 2.6 GB, 512×512) is the default; **SDXL-Turbo** (≈ 7.1 GB, up to 1024×1024, sharper output) is an optional second model you switch to yourself. Nothing to install: click **Download model**, verified by checksum and stored outside your vault, then type a prompt and press Generate.
 - **Server:** a local image server you run yourself — [Draw Things](https://drawthings.ai/), [AUTOMATIC1111](https://github.com/AUTOMATIC1111/stable-diffusion-webui), [Forge](https://github.com/lllyasviel/stable-diffusion-webui-forge), or [SD.Next](https://github.com/vladmandic/sdnext) over their shared A1111-compatible HTTP API — with whatever models it has loaded, and the full set of controls (negative prompt, guidance, sizes).
-- **ComfyUI:** point it at your own running ComfyUI server and a vault folder of workflows you exported in the API format. The plugin recognizes from each graph whether it generates, edits an image by instruction (FLUX.3 klein edit) or upscales (4x-UltraSharp), and the panel switches between *Generate · Edit · Upscale* and between your workflows without opening the settings. Before every run it patches prompt, seed, steps and — when generating — negative prompt and size into the workflow and leaves everything else (sampler, scheduler, CFG, LoRAs, upscalers) exactly as you built it; an edit or upscale uploads the template image and records the size it actually got. The status line shows a percentage when your ComfyUI accepts a WebSocket connection from Obsidian (ComfyUI 0.37 started with `--enable-cors-header app://obsidian.md` does); otherwise it counts seconds. Right-click an image (in the file list, on its tab, or embedded in a note in the editor) and pick *Edit image with ComfyUI* or *Upscale image with ComfyUI*: the panel opens on that task with the image as template; nothing runs until you click. No img2img with denoise and no ControlNet yet, no CFG slider — see the changelog for the full list.
+- **ComfyUI:** point it at your own running ComfyUI server and a vault folder of workflows you exported in the API format. The plugin recognizes from each graph which of seven tasks it serves (*Generate · Edit · Variation · Sketch · Inpaint · References · Upscale*, see [ComfyUI tasks](#comfyui-tasks)), and the panel switches between the tasks and between your workflows without opening the settings. Before every run it fills prompt, seed and steps into the workflow, plus size, change strength and negative prompt where the task has them, and leaves everything else (sampler, scheduler, CFG, LoRAs, upscalers) exactly as you built it. A task that starts from an image uploads it, and the note records the size the result actually got. The status line shows a percentage when your ComfyUI accepts a WebSocket connection from Obsidian (ComfyUI 0.37 started with `--enable-cors-header app://obsidian.md` does); otherwise it counts seconds. There is no CFG slider in this mode.
 - **Image Playground (mobile):** the mode for your phone — the other three are made for desktop Obsidian (a GPU or a reachable server) and are not tested on a phone. It runs through Apple's Image Playground via a Shortcut you install once (see [Setting up Image Playground](#setting-up-image-playground-mobile) below). Apple decides where the picture is computed, not this plugin: newer systems run Image Playground in Apple's Private Cloud Compute, so your prompt can leave your device. The generated file is saved into your attachment folder like any other backend. The styles are the ones Apple's Image Playground offers, and there is no negative prompt, no size control, no CFG, no starting image. Requires iOS/macOS 26+ and Apple Intelligence.
 
-With the built-in engine, prompts and images stay on your machine. In Server and ComfyUI mode they go to the address you enter; if that is another computer, they are sent there. With Image Playground they are handed to Apple.
+With the built-in engine, prompts and images stay on your machine. In Server and ComfyUI mode they go to the server you chose: the address you enter, or an image endpoint of the LLM Endpoint Manager if that plugin is installed. If that is another computer, they are sent there. With Image Playground they are handed to Apple.
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/local-image-generator/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/local-image-generator/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/local-image-generator?label=release)](https://github.com/johannes-kaindl/local-image-generator/releases) [![Obsidian](https://img.shields.io/badge/obsidian-1.16.2%2B-purple)](https://obsidian.md)
 
@@ -25,12 +25,12 @@ Pick a style, press Generate: the built-in model (SD-Turbo) draws the picture in
   <img src="https://raw.githubusercontent.com/johannes-kaindl/local-image-generator/main/docs/images/generate-panel.png" alt="The generator panel in Obsidian's right sidebar with the built-in engine ready: a prompt field, the style chips, and controls for steps and seed. Negative prompt, guidance and size are absent because SD-Turbo does not support them." width="456">
 </p>
 
-- Open the generator from the ribbon icon or the **Open generator** command.
-- Type a prompt, optionally a **negative prompt** (what to avoid), pick a **size** from 10 curated aspect ratios (square, portrait, landscape, up to 2048), and adjust **steps** (1–50), **CFG** (guidance scale, 1–15) and **seed** to taste. Click a style chip (Sumi-e, Watercolor, Photo, Oil — edit or add your own in settings) to append its look to the prompt; click again to remove it.
+- Open the generator from the ribbon icon or the **Open sidebar** command.
+- Type a prompt, optionally a **negative prompt** (what to avoid), pick a **size** from 10 curated aspect ratios (square, portrait, landscape, up to 2048), and adjust **steps** (1–50), **CFG** (guidance scale, 1–15) and **seed** to taste. Click a style chip (Sumi-e, Watercolor, Photo, Oil — edit or add your own in settings) to append its look to the prompt; click again to remove it. In ComfyUI mode the negative prompt is locked, with the reason below it, when the workflow has no text node of its own for it.
 - **Generate** uses the seed from the field (it never rerolls) and greys itself out once the current prompt/negative prompt/seed/steps/size/CFG exactly match your last result — regenerating without changing anything would just reproduce the same image. **Reroll** rolls a fresh seed and generates a new variation regardless; use the dice icon to reroll the seed by hand without generating.
-- **Start from an existing image** (img2img, built-in and server engines): pick a reference image from your vault — or hit **Save & use as reference** on a result you just made, or click **Sketch…** and draw one (in DrawPad if it is installed, otherwise in a built-in canvas; the drawing is saved as a PNG attachment) — and set how far the model may move away from it. The strength slider is a continuous 0–1 range in both modes and only appears once a reference is actually set. Without a choice, built-in mode center-crops the reference to the model's square input size (a 16:9 image gets cropped, not squished) and server mode hands the file over unchanged and lets the server scale it. **Crop…** opens the picture with a square frame: drag it to the part you want, drag its corner to resize. Both modes then work on exactly that part (the server gets the cut-out image), and the result note records it as `init_crop`. More steps also give the slider more room: the entry point is interpolated, but the *meaning* of a given denoising value shifts with the step count — a recipe saved at 4 steps will not look the same at 8. One honest caveat for the built-in **SD-Turbo** at low step counts: turning the slider up does not always move you further from the reference. Measured at 4 steps, 0.625 came out *further* from the original than 0.75. That is a property of the model, not a bug in the slider — SD-Turbo is distilled onto exactly four noise levels, and 0.625 is the one value of the three that lands between two of them, where the model is slightly out of its comfort zone. The effect shrinks as you raise the step count, and SDXL-Turbo does not show it. If a value looks wrong, try its neighbours rather than pushing further in the same direction.
+- **Start from an existing image** (img2img, built-in and server engines): pick a reference image from your vault — or hit **Save & use as reference** on a result you just made, or click **Sketch…** and draw one (in DrawPad if it is installed, otherwise in a built-in canvas; the drawing is saved as a PNG attachment) — and set how far the model may move away from it. The **Change strength** slider is a continuous 0–1 range in both modes and only appears once a reference is actually set. Without a choice, built-in mode center-crops the reference to the model's square input size (a 16:9 image gets cropped, not squished) and server mode scales the image to the chosen size and crops what does not fit, centred, before sending it. **Crop…** opens the picture with a square frame: drag it to the part you want, drag its corner to resize. Both modes then work on that part only (at a size that is not square, server mode also cuts it to that shape), and the result note records it as `init_crop`. More steps also give the slider more room: the entry point is interpolated, but the *meaning* of a given denoising value shifts with the step count — a recipe saved at 4 steps will not look the same at 8. One honest caveat for the built-in **SD-Turbo** at low step counts: turning the slider up does not always move you further from the reference. Measured at 4 steps, 0.625 came out *further* from the original than 0.75. That is a property of the model, not a bug in the slider — SD-Turbo is distilled onto exactly four noise levels, and 0.625 is the one value of the three that lands between two of them, where the model is slightly out of its comfort zone. The effect shrinks as you raise the step count, and SDXL-Turbo does not show it. If a value looks wrong, try its neighbours rather than pushing further in the same direction.
 - Switch to the **History** tab to see your past generations as full recipes (prompt · negative prompt · seed · steps · size · CFG · time) — group them by prompt, click one to load its recipe back into Generate, delete single entries, or clear all.
-- **Create** saves the image as a new attachment. By default that's all it does (it also opens the image) — set the **Create button** dropdown in settings to **Image + note** to have it also create a note with the generation's prompt, seed, steps, size and date in its frontmatter and the image embedded, and open that note instead. **Insert** always just saves the image and embeds it at your cursor in the current note.
+- **Create** saves the image as a new attachment. By default that's all it does (it also opens the image) — set the **Create button** dropdown in settings to **Image + note** to have it also create a note with the generation's prompt, seed, steps, size and date in its frontmatter and the image embedded, and open that note instead. **Insert** always just saves the image and embeds it at your cursor in the note you have open, also while the sidebar has the focus. Selected text stays, and the image goes after it. If the cursor is in the note's properties or in a code block, the image goes after them. In a code block that is never closed or sits inside a quote, callout or list, the plugin only saves the image and tells you why it did not embed it. In reading mode the button is locked.
 - **Built-in engine:** both catalog models are distilled — 1–8 steps, no guidance — so in this mode the panel shows only what a model honours: prompt, steps (1–8), seed and the style chips, plus a size picker once you have more than one size to choose from (SD-Turbo is fixed at 512×512; SDXL-Turbo also offers 1024×1024). Negative prompt and CFG stay server-only either way — no built-in model supports guidance.
 - **Server:** which model actually runs is chosen in your server app (Draw Things, AUTOMATIC1111, etc.), not in this plugin — the plugin sends generic generation parameters and shows the server's active model name as a status hint.
 
@@ -39,6 +39,28 @@ The interface is available in English and German, switching automatically to mat
 <p align="center">
   <img src="https://raw.githubusercontent.com/johannes-kaindl/local-image-generator/main/docs/images/style-chips.png" alt="The style chips under the prompt field: Sumi-e, Watercolor, Photo and Oil." width="380">
 </p>
+
+### ComfyUI tasks
+
+In ComfyUI mode the panel shows a switch with seven tasks. A task runs as soon as your workflow folder holds a workflow of the matching shape:
+
+| Task | What it does | Workflow it needs |
+|---|---|---|
+| **Generate** | Makes an image from a prompt. | A sampler fed by an empty latent |
+| **Edit** | Changes an image by instruction, for example with FLUX.3 klein edit. | One `LoadImage` that reaches the sampler's latent without `VAEEncode` |
+| **Variation** | Redraws an image. **Change strength** sets how far the result may move away from it and starts at the value of the workflow; the result has the size of the image. | `LoadImage` through `VAEEncode` into the sampler, with a denoise below 1 and no mask |
+| **Sketch** | Makes a new image that follows the outlines of an image or drawing, in the size you pick. | One ControlNet apply node with a Canny edge map of the image, and an empty latent |
+| **Inpaint** | Redraws only the region you paint over. | One `LoadImage` and one `LoadImageMask` that reads the red, green or blue channel |
+| **References** | Makes one image from several reference images. | Several `LoadImage` nodes that all lead to the sampler, and one prompt node for its positive input. Qwen image edit workflows belong here too, even with a single image |
+| **Upscale** | Enlarges an image, for example with 4x-UltraSharp. | `LoadImage` and an upscale model, no sampler |
+
+- **Right-click an image** (in the file list, on its tab, or embedded in a note in the editor) to start from it: *Edit image with ComfyUI*, *Create a variation with ComfyUI*, *Use as sketch in ComfyUI*, *Repaint a region with ComfyUI*, *Use as first reference in ComfyUI* and *Upscale image with ComfyUI*. The menu shows only the tasks your workflow folder has a usable workflow for. The panel opens on that task with the image in place; nothing runs until you click.
+- **Mask:** **Paint mask…** lets you paint over the region that should be redrawn, in DrawPad if it is installed, otherwise in a built-in canvas. The mask is saved neither in your vault nor in the history, so paint it again after loading a recipe. Choosing another image or crop drops it. The longest edge may be at most 2048 px; the same limit applies to Variation and Upscale. Choose a crop or a smaller image otherwise.
+- **References:** the first image goes into the **Reference** row, the others into **Reference 2**, **Reference 3** and so on. The workflow decides how many there are, and the run stays locked until every row has an image. A result note lists them under `references`.
+- **Memory:** the panel shows how much memory the server has free, for example *ComfyUI memory: 38.2 GB free of 68.7 GB*. **Unload models after each run** in the settings asks ComfyUI to free its memory when a run ends. It is off by default, because the next run then has to load the models again, for everyone who uses this server.
+- **What has been tested:** the code behind Generate, Edit and Upscale has run against a real ComfyUI (0.43). Variation, Sketch, Inpaint, References, the memory line and unloading have so far run only against a simulated ComfyUI server.
+
+Masks and additional reference images need ComfyUI mode; the Server mode cannot take them.
 
 ## For plugin developers
 
@@ -61,11 +83,11 @@ if (api?.apiVersion === 1) {
 
 `status().presets` lists the user's style presets (`{ id, label, suffix }`), so you can offer them next to your own choices instead of keeping a second list. The list belongs to the user and can change between two calls — read it when you need it and keep at most the `id`; a stored `id` may have been deleted since. It is a copy; changing it does not touch the plugin's settings. Older versions of the plugin do not carry the field.
 
-`status().capabilities` tells you what the active backend can honour. The built-in engine is guidance-free and fixed at 512×512, so a CFG or size control in your UI would be a prop. `capabilities.initImage` is `true` for the built-in engine and for a server, and `false` in ComfyUI mode — ask the field rather than the mode.
+`status().capabilities` tells you what the active backend can honour. The built-in engine is guidance-free and fixed at 512×512, so a CFG or size control in your UI would be a prop. `capabilities.initImage` is `true` for the built-in engine and for a server; in ComfyUI mode it is `true` only when the workflow folder holds a usable variation workflow, and `generate()` then runs that one. `capabilities.negativePrompt` is `false` in ComfyUI mode when the generate workflow has no text node of its own for it. Ask the fields rather than the mode.
 
 `r.image.params.cfg` can be `null`: it means the plugin did not determine the value, which happens in ComfyUI mode, where the user's workflow carries its own CFG. If you write the params into a note, leave the field out in that case instead of substituting a number.
 
-To generate from a reference image, pass it as base64 (no `data:` prefix) plus an optional `denoising` between 0 and 1 (default `0.75` — higher means further from the original):
+To generate from a reference image, pass it as base64 (no `data:` prefix) plus an optional `denoising` between 0 and 1 (default `0.75`, in ComfyUI mode the value of the variation workflow; higher means further from the original):
 
 ```ts
 if (api.status().capabilities.initImage) {
@@ -77,7 +99,7 @@ if (api.status().capabilities.initImage) {
 
 The built-in engine only re-runs part of its fixed step schedule, but it interpolates the entry point rather than snapping to it, so `denoising` is continuous there too — same as the server backend. Either way, `r.image.params.denoising` is the value that governs; treat it as the source of truth, not the number you passed in. More steps also give it more room to matter: the same `denoising` value looks different at 4 steps than at 8.
 
-**Editing and upscaling (ComfyUI mode).** `capabilities.edit` and `capabilities.upscale` say whether the workflow folder holds an edit or an upscale workflow; both are `false` outside ComfyUI mode. Both use the workflow the user picked in the panel.
+**Editing and upscaling (ComfyUI mode).** `capabilities.edit` and `capabilities.upscale` say whether the workflow folder holds an edit or an upscale workflow; both are `false` outside ComfyUI mode. Both use the workflow the user picked in the panel. Sketch, Inpaint and References cannot be started through the API.
 
 ```ts
 const caps = api.status().capabilities;
@@ -97,7 +119,7 @@ Both fields and `upscale()` are additive (`apiVersion` stays 1); older installs 
 
 The API never starts a download. If the model is missing you get `{ ok: false, reason: "model-not-downloaded" }` — the user has to click that button themselves.
 
-**`status()` can be stale — use `recheck()` when it matters.** `status()` is synchronous and makes no network call: in server mode it reports the *last known* reachability, checked on load, after a failed run, on a mode switch, or when the user clicks **Test connection**. If the server was down and has since come back up, `status().ready` stays `false` — and `generate()` keeps refusing — until someone re-checks.
+**`status()` can be stale — use `recheck()` when it matters.** `status()` is synchronous and makes no network call: in Server and ComfyUI mode it reports the *last known* reachability, checked on load, after a failed run, when the engine or the address changes, or when the user clicks **Test connection** or **Retry**. If the server was down and has since come back up, `status().ready` stays `false` — and `generate()` keeps refusing — until someone re-checks.
 
 `recheck()` is that re-check: one network call, then the fresh status.
 
@@ -116,8 +138,8 @@ Call it when a stale `unreachable` would block you — not before every generati
 | `reason` | when |
 | --- | --- |
 | `busy` | a generation is already running (yours, another plugin's, or the panel's) |
-| `not-configured` | server mode, no endpoint set in settings |
-| `unreachable` | server mode, endpoint set but not responding — see the staleness note above |
+| `not-configured` | Server or ComfyUI mode without an endpoint, or ComfyUI mode without a usable generate workflow |
+| `unreachable` | Server or ComfyUI mode, endpoint set but not responding — see the staleness note above |
 | `model-not-downloaded` | built-in mode, the model isn't downloaded — this plugin never downloads on its own |
 | `no-gpu` | built-in mode, the GPU doesn't meet the built-in engine's requirements |
 | `failed` | the backend threw while generating; `message` carries its raw, untranslated text |
@@ -164,7 +186,7 @@ Updates then have to be repeated by hand — the sideloader route exists to avoi
 Once installed:
 
 1. **Built-in engine (default):** open the generator and click **Download model** — or do it from **Settings → Local Image Generator → Engine**. The button names the size of the currently selected model (SD-Turbo, ≈ 2.6 GB, by default); pick SDXL-Turbo there first if you want the sharper, larger model instead. When the status says *Ready*, generate. That's the whole setup.
-3. **Server instead?** Switch **Engine** to *Server (Draw Things / A1111)*, enter the server's URL in **Server endpoint**, and click **Test connection**.
+2. **Server instead?** Switch **Engine** to *Server (Draw Things / A1111)*, enter the server's URL in **Server endpoint**, and click **Test connection**. For ComfyUI see [Setting up ComfyUI](#setting-up-comfyui-optional).
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/johannes-kaindl/local-image-generator/main/docs/images/first-run.png" alt="The generator panel right after installing: prompt field, style chips and controls, and below them the notice that the built-in model is not downloaded yet, with a Download model (2.5 GB) button." width="380">
@@ -191,6 +213,12 @@ In all four cases, once the server is running with its API reachable, enter its 
   <img src="https://raw.githubusercontent.com/johannes-kaindl/local-image-generator/main/docs/images/settings-server.png" alt="The Engine section of the settings switched to Server: the engine picker showing Draw Things / A1111 and the server endpoint field with a Test connection button." width="380">
 </p>
 
+### Setting up ComfyUI (optional)
+
+1. Start ComfyUI. By default it listens on `http://127.0.0.1:8188`, the ComfyUI desktop app on `http://127.0.0.1:8000`.
+2. In ComfyUI, export each workflow you want to use in the API format (**Save (API format)**, not the normal save) and put the `.json` files into one folder of your vault.
+3. In this plugin's settings, switch **Engine** to *ComfyUI (your workflow)*, enter the address in **ComfyUI endpoint**, pick the folder in **Workflow folder** and click **Test connection**. The settings list every file with its task, or with the reason it cannot be used.
+
 ### Setting up Image Playground (mobile)
 
 Requires **iOS/macOS 26+ and Apple Intelligence**. The plugin talks to Image Playground through a Shortcut you install once — there is no other way for a third-party app to reach it on iOS.
@@ -205,7 +233,7 @@ The central guide — the Shortcut's import questions, the full error table (gua
 ## Usage
 
 1. Built-in engine: make sure the model is downloaded (the panel offers the button if it isn't). Server mode: make sure your image server (Draw Things, AUTOMATIC1111, Forge, or SD.Next) is running and its API is reachable — the panel tells you if it isn't.
-2. Open the generator (ribbon icon or the **Open generator** command).
+2. Open the generator (ribbon icon or the **Open sidebar** command).
 3. Type a prompt, adjust steps / seed (and, in server mode, negative prompt / size / CFG), and press **Generate**. The first image after an Obsidian start takes a few seconds longer with the built-in engine — the model is being loaded into the GPU; the status line counts along.
 4. Use **Create** to save the image as a new attachment and open it, or **Insert** to save it and embed it at your cursor. Set the **Create button** dropdown to **Image + note** in settings first if you also want a note with the generation's details in its frontmatter.
 5. Revisit past generations any time from the **History** tab.
@@ -226,13 +254,13 @@ A plugin command in a vault that is not the default vault is only reached with `
 
 | Command | Parameters | What it does |
 |---|---|---|
-| `local-image-generator:status` | | Lists the commands and the state: engine, readiness, server or model state, output settings, number of history entries |
+| `local-image-generator:status` | | Lists the commands and the state: engine, readiness, server or model state, output settings, number of history entries; in ComfyUI mode also the workflow of each task and whether models are unloaded after a run |
 | `local-image-generator:history` | `limit=<n>` (1 to 20, default 10) | The recipes of the **History** tab, newest first, with their prompts and the vault path of a template image |
-| `local-image-generator:workflows` | | Reads the ComfyUI workflow folder of the settings and names each file's role, or why it cannot be used |
+| `local-image-generator:workflows` | | Reads the ComfyUI workflow folder of the settings and names each file's role (`txt2img` for Generate, `edit`, `img2img` for Variation, `controlnet-canny` for Sketch, `inpaint`, `references`, `upscale`), or why it cannot be used |
 | `local-image-generator:check-server` | | Asks the configured image server or ComfyUI server whether it answers, as **Test connection** does |
 | `local-image-generator:history-clear` | `delete` (required), `dry-run` | Deletes every entry of the **History** tab, as **Clear all** does; images and notes in the vault stay. It cannot be undone. `dry-run` only says how many entries it would delete |
 
-`check-server` waits at most 3 seconds for the server's answer; after that the call still succeeds, with `"reachable":false`. With the LLM Endpoint Manager installed, the manager first probes its image endpoints one after another; the whole call takes at most 240 seconds and then ends with the error `failed`. If none of the enabled image endpoints can be used, the answer is `"reachable":false` and says so; a manager without an image endpoint, or with all of them switched off, is `refused` with that reason. These limits come from the code and its tests; the duration against a real server has not been measured.
+`check-server` waits at most 3 seconds for the server's answer; after that the call still succeeds, with `"reachable":false`. With the LLM Endpoint Manager installed and *automatic (first reachable)* selected, its image endpoints are first asked one after another; the whole call takes at most 240 seconds and then ends with the error `failed`. If none of the enabled image endpoints can be used, the answer is `"reachable":false` and says so; a manager without an image endpoint, or with all of them switched off, is `refused` with that reason. These limits come from the code and its tests; the duration against a real server has not been measured.
 
 `status` shows no server address and no prompt. `workflows` is refused while no workflow folder is set. `check-server` is refused in the built-in and Image Playground engines and while no address is set; a server that does not answer is a successful call with `"reachable":false`.
 
@@ -257,6 +285,8 @@ $ obsidian local-image-generator:check-server format=json
 - **On mobile, only Image Playground is supported.** Built-in, Server and ComfyUI all need a desktop Obsidian install — a GPU or a reachable local server. Image Playground needs **iOS/macOS 26+ and Apple Intelligence**; on a device or OS version without it, that mode simply is not usable — pick one of the other three on desktop instead.
 - **Built-in engine:** a GPU that Obsidian's WebGPU can use with 16-bit shaders (`shader-f16`) — Apple Silicon Macs qualify, as do most current discrete GPUs. Disk and peak GPU memory depend on which model you pick: **SD-Turbo** needs ≈ 2.6 GB of disk and roughly 4 GB of free memory while an image is being made; **SDXL-Turbo** needs ≈ 7.1 GB of disk, and briefly needs about *double* that while its session is built for the first time (the weights sit in the JS heap **and** on the GPU until loading finishes) — roughly 13 GB peak. On Apple Silicon, where CPU and GPU share one pool, those 13 GB come out of the same memory; on a discrete GPU the JS half sits in host RAM instead. That can get tight on a 16 GB machine. The panel tells you if the GPU does not qualify at all; the server mode is the way out then.
 - **Server mode:** any A1111-compatible local image server, running and reachable — Draw Things, AUTOMATIC1111, Forge, or SD.Next. The server app owns the model, its hardware requirements and its own disk footprint.
+- **ComfyUI mode:** your own ComfyUI server, running and reachable, with the models and custom nodes your workflows use, and at least one workflow exported in the API format.
+- **No API keys:** in Server and ComfyUI mode the plugin sends no API key, not even one stored in the LLM Endpoint Manager. A server that requires a key cannot be used.
 
 ## Configuration
 
@@ -266,27 +296,34 @@ $ obsidian local-image-generator:check-server format=json
 
 **Settings → Local Image Generator**:
 
-- **Engine** — *Built-in (on your GPU)*, *Server (Draw Things / A1111)*, *ComfyUI (your own workflow)* or *Image Playground (Apple shortcut, mobile)*.
-  - Built-in shows a **model** dropdown (SD-Turbo / SDXL-Turbo) and, below it, that model's **row**: size, license, status, and **Download** / **Cancel** / **Remove**. Switching to a model other than SD-Turbo asks for confirmation before it downloads anything. Nothing is downloaded until you click Download.
+- **Engine** — *Built-in (on your GPU)*, *Server (Draw Things / A1111)*, *ComfyUI (your workflow)* or *Image Playground (Apple shortcut, mobile)*.
+  - Built-in shows a **model** dropdown (SD-Turbo / SDXL-Turbo) and, below it, that model's **row**: size, license, status, and **Download** / **Cancel** / **Remove**. Switching to a model other than SD-Turbo asks for confirmation before it downloads anything. Nothing is downloaded until you click Download. **Show model picker in the panel** offers the choice in the generator too, once both models are downloaded.
+- **Connection** (not with the built-in engine)
   - Server shows the **Server endpoint** — the URL of your local image server (e.g. `http://127.0.0.1:7860`), plus a **Test connection** button that checks reachability and reports the server's active model.
-- **Output** — the image folder (leave empty to use Obsidian's attachment folder, with autocomplete for existing folders), the note folder used when Create makes a note (leave empty to put the note next to the image), the **Create button** dropdown (Image only or Image + note), and the starting value of the steps slider (1–50).
+  - ComfyUI shows the **ComfyUI endpoint** in the same way. Both modes share this one field, so check the address after you switch.
+  - With the [LLM Endpoint Manager](https://github.com/johannes-kaindl/llm-endpoint-manager) installed, an **Endpoint** dropdown takes the place of the address, with one choice for Server and one for ComfyUI. *automatic (first reachable)* takes the first image endpoint that answers. If you pick a particular endpoint, no other one steps in: when it is switched off, deleted or missing its key, nothing is sent and the message says why. If you disable the manager, the address you entered in this plugin applies again.
+  - Image Playground shows the **Shortcut name**.
+- **Storage** — the **Image folder** (leave empty to use Obsidian's attachment folder, with autocomplete for existing folders) and the **Note folder** used when Create makes a note (leave empty to put the note next to the image). In ComfyUI mode also the **Workflow folder** with its list of files, and **Unload models after each run** (off by default).
+- **Output** — the **Create button** dropdown (Image only or Image + note) and **Default steps**, the starting value of the steps slider (1–50).
 - **Styles** — the same style presets shown as chips under the prompt field. Edit a preset's label or prompt text, delete it, or add a new one.
 - **Advanced → Download source** — the base URL the model files are fetched from. The default is this plugin's model repository on Hugging Face; point it at a mirror or a local server if you need to. Files already downloaded stay valid whatever the URL says. Only https addresses and local http addresses (127.0.0.1, localhost, [::1]) are accepted; anything else is refused with a notice and the previous value stays.
 - **Delete old SD-Turbo weights** (only shown if detected) — if you're upgrading from a pre-0.5 version of this plugin, which cached a different conversion of the model in the browser's Cache API, this row lets you delete those ~2.5 GB in one click. The 0.6 engine uses its own files and never reads the old ones.
 
 ## How it works
 
-The plugin owns the interface — prompt, presets, history, where files land — and one of four **backends** owns the generation (ComfyUI and Image Playground are described at the top of this page; the two below are the ones the plugin started with):
+The plugin owns the interface — prompt, presets, history, where files land — and one of four **backends** owns the generation (Image Playground is described at the top of this page):
 
 **Built-in engine.** The selected catalog model (SD-Turbo, or SDXL-Turbo) runs inside Obsidian through [onnxruntime-web](https://onnxruntime.ai/docs/tutorials/web/) on the WebGPU backend. The model files are this plugin's **own ONNX conversion** of the official `stabilityai/sd-turbo`/`stabilityai/sdxl-turbo` weights (fp16 weights, fp32 inputs/outputs), published in the plugin's model repository together with the license and a notice; the conversion script is in `tools/convert/`. On first use after Obsidian starts (or after switching models), the model's sessions — three for SD-Turbo (text encoder, UNet, VAE decoder), four for SDXL-Turbo (two text encoders, UNet, VAE decoder) — are loaded into the GPU — the status line counts the seconds — then each image takes one text-encoder pass, 1–8 UNet steps and a VAE decode. SDXL-Turbo's UNet alone is ≈ 5 GB and exceeds the single-file limits both ONNX and the browser's JS heap impose, so it is split into external-data buckets at conversion time and reassembled by the engine at load. The pipeline (CLIP tokenizer, Euler-ancestral scheduler, seeded noise) is pure TypeScript and unit-tested against fake sessions.
 
-**Server.** A generation is one `POST /sdapi/v1/txt2img` against the endpoint you configured, carrying nothing but the generic parameters shown in the panel (prompt, negative prompt, size, steps, CFG, seed). While it runs, the panel polls `GET /sdapi/v1/progress` once a second for a percentage — a server that does not offer that endpoint (Draw Things answers 404) simply shows an elapsed-time counter instead, and the plugin stops asking after the first 404. The connection test and the model name in the status line come from `GET /sdapi/v1/options`. All three calls go through Obsidian's own `requestUrl`, which is not subject to browser CORS rules, and carry a short timeout of their own: `requestUrl` knows neither abort nor timeout, so without one an unreachable server would hang the panel forever rather than report that it is unreachable.
+**Server.** A generation is one `POST /sdapi/v1/txt2img` against the endpoint you configured, carrying nothing but the generic parameters shown in the panel (prompt, negative prompt, size, steps, CFG, seed). With a reference image it is one `POST /sdapi/v1/img2img` instead, which also carries the image and the change strength. While it runs, the panel polls `GET /sdapi/v1/progress` once a second for a percentage — a server that does not offer that endpoint (Draw Things answers 404) simply shows an elapsed-time counter instead, and the plugin stops asking after the first 404. The connection test and the model name in the status line come from `GET /sdapi/v1/options`. All of these calls go through Obsidian's own `requestUrl`, which is not subject to browser CORS rules. It knows neither abort nor timeout, so the plugin sets its own limits: 3 seconds for the connection test, 1 second for a progress query, 30 minutes for a generation. Without them an unreachable server would hang the panel forever rather than report that it is unreachable.
+
+**ComfyUI.** The plugin uploads the images a task needs (`POST /upload/image`), sends the filled-in workflow (`POST /prompt`), asks `GET /history/<id>` once a second whether the job is done and then fetches the image with `GET /view`. The percentage comes from a WebSocket connection (`/ws`), if the server accepts one. `GET /system_stats` serves the connection test and the memory line, and `POST /free` is sent after a run only if **Unload models after each run** is on.
 
 Either way, the image is written into your vault as an ordinary attachment. The recipe behind it (prompt, seed, steps, size, CFG, model, time) goes into the plugin's local data file, which is what the History tab reads — the image file itself carries no dependency on the plugin.
 
 ## How network and storage are used
 
-**Out of the box the plugin downloads nothing.** The built-in engine needs model files, and it fetches them **once per model, only when you click Download** (in the generator panel or in the settings) — you pick which of the two catalog models to download; nothing else is fetched automatically. Both come from this plugin's model repository on Hugging Face:
+**Out of the box the plugin downloads nothing.** The built-in engine needs model files, and it fetches them **once per model, only when you click Download** (in the generator panel or in the settings) — you pick which of the two catalog models to download; nothing else is fetched automatically. Both come from this plugin's model repository on Hugging Face, which redirects the downloads to its own delivery servers (addresses under `hf.co`):
 
 **SD-Turbo** (default, ≈ 2.6 GB total):
 
@@ -321,7 +358,26 @@ Every file is checked against a SHA-256 pinned in the plugin before it is used; 
 
 **Where are the models stored?** Once per Obsidian profile, not per vault: the models and the ONNX runtime sit in the browser's Cache API inside Obsidian's profile, so every vault you open in that profile shares the same copy (SD-Turbo ≈ 2.6 GB, SDXL-Turbo ≈ 7.1 GB; the runtime is shared by both). They are not in the vault folder, so Obsidian Sync does not carry them to your other devices — each device downloads once. **Remove** in the settings deletes the active model's files again (the confirmation shows their size) and leaves the shared runtime in place. The storage place cannot be moved to a folder of your choice, because the Cache API cannot point at one. In server mode the plugin downloads nothing and uses the models your Draw Things, AUTOMATIC1111, Forge, SD.Next or ComfyUI already has.
 
-The download source is the only network connection the built-in engine makes. In Server and ComfyUI mode the plugin connects to the image server you chose: the address in the settings, or the image endpoints of the LLM Endpoint Manager if that is installed. It does so when you generate, edit or upscale (a reference or template image is sent along), while a run is in progress, and to check that the server answers: when the plugin loads, after you change the engine or the address, after a failed run and when you click **Test connection**. With Image Playground the plugin makes no request itself; it hands the prompt to the Shortcut. No telemetry.
+These are all the connections the plugin makes. In Server and ComfyUI mode they go to the image server you chose: the address in the settings, or the image endpoints of the LLM Endpoint Manager if that is installed.
+
+| Engine | Request | What it is for | When |
+|---|---|---|---|
+| Built-in | `GET` from the download source | the files listed above | only after you click **Download** |
+| Server | `GET /sdapi/v1/options` | does the server answer, which model is active | server check (see below) |
+| Server | `POST /sdapi/v1/txt2img` or, with a reference image, `/sdapi/v1/img2img` | sends prompt, settings and reference image, returns the result | when you generate |
+| Server | `GET /sdapi/v1/progress` | percentage | once a second during a run |
+| ComfyUI | `GET /system_stats` | does the server answer, how much memory is free | server check (see below) and after every run |
+| ComfyUI | WebSocket `/ws` | percentage | during a run |
+| ComfyUI | `POST /upload/image` | sends the image you start from, the mask and further reference images | at the start of a run that uses images |
+| ComfyUI | `POST /prompt` | sends the workflow with your prompt and settings | at the start of a run |
+| ComfyUI | `GET /history/<id>`, then `GET /view` | is the job done, then the finished image | once a second during a run, then once |
+| ComfyUI | `POST /free` | asks the server to unload its models | after a run, only with **Unload models after each run** |
+| Image Playground | none by the plugin | the prompt goes to the Shortcuts app through a `shortcuts://` link | when you generate |
+
+- **The server check** runs when the plugin loads, after the engine or the address changes (also when the change arrives through sync), after a failed run and when you click **Test connection** or **Retry**. Another plugin can start it through `recheck()`, and so can the `check-server` command.
+- **With the LLM Endpoint Manager** the plugin also looks up the endpoint again before each run. With *automatic (first reachable)* it asks the image endpoints one after another until one answers.
+- **ComfyUI keeps the images it gets:** uploads go to its input folder, and the plugin does not delete them there.
+- Links in the panel and the settings open in your browser when you click them. No telemetry.
 
 - With the built-in engine, prompts and generated images never leave your machine; for the other modes see the top of this page.
 - Generated images are saved as normal attachments inside your vault, exactly like any image you'd add yourself. Generation history (prompts, seeds, settings) is stored in the plugin's own local data file, also on your machine.
@@ -330,15 +386,15 @@ The download source is the only network connection the built-in engine makes. In
 ## Privacy
 
 - **No telemetry.** The plugin does not collect, transmit, or phone home any usage data, prompts, or images.
-- **No network access** other than (a) the model download you start yourself, from the download source shown in the settings, and (b) in Server and ComfyUI mode, the image server you chose (see [How network and storage are used](#how-network-and-storage-are-used), including the reachability check when the plugin loads). Image Playground goes through Apple's Shortcuts app, see the top of this page.
+- **No network access** other than (a) the model download you start yourself, from the download source shown in the settings, and (b) in Server and ComfyUI mode, the image server you chose, including a check when the plugin loads. [How network and storage are used](#how-network-and-storage-are-used) lists every request. Image Playground goes through Apple's Shortcuts app, see the top of this page.
 
 ## Model & licenses
 
 - **Plugin code:** AGPL-3.0-or-later (see [`LICENSE`](https://github.com/johannes-kaindl/local-image-generator/blob/main/LICENSE)).
 - **Built-in models:** two catalog entries, both by Stability AI, both redistributed as this plugin's own ONNX conversion (fp16 weights, fp32 inputs/outputs) under the [Stability AI Community License](https://huggingface.co/stabilityai/sd-turbo/blob/main/LICENSE.md) — free for research, non-commercial and limited commercial use; read the license before using generated images commercially. *Powered by Stability AI.* Conversions are reproducible from the official weights with `tools/convert-model.sh <sd-turbo|sdxl-turbo>`; no third-party conversion is involved.
   - [SD-Turbo](https://huggingface.co/stabilityai/sd-turbo) — the default.
-  - [SDXL-Turbo](https://huggingface.co/stabilityai/sdxl-turbo) — the optional second model, sharper output at up to 1024×1024, ≈ 7.0 GB.
-- **Server mode:** the model is whatever your server app has loaded — its license applies to the images it makes. Check its model card before using generated images, especially for commercial purposes.
+  - [SDXL-Turbo](https://huggingface.co/stabilityai/sdxl-turbo) — the optional second model, sharper output at up to 1024×1024, ≈ 7.1 GB.
+- **Server and ComfyUI mode:** the model is whatever your server app has loaded — its license applies to the images it makes. Check its model card before using generated images, especially for commercial purposes.
 
 ## Roadmap
 

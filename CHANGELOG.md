@@ -4,6 +4,27 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- ComfyUI mode has four more tasks: "Variation" redraws an image with a change strength you set, "Sketch" follows the outlines of an image (ControlNet Canny), "Inpaint" redraws only the region you paint over, and "References" makes one image from several reference images. So far they have been tested only against a simulated ComfyUI server.
+- Right-click menu entries for these tasks, shown when the workflow folder holds a workflow for them.
+- ComfyUI mode shows how much memory the server has free. The new setting "Unload models after each run" (off by default) asks ComfyUI to free it when a run ends.
+- Plugin API: in ComfyUI mode, `generate()` accepts a reference image when the workflow folder holds a variation workflow; `capabilities.initImage` says so.
+- Server mode says that masks and additional reference images need ComfyUI mode.
+
+### Changed
+
+- The command is now called "Open sidebar" (before: "Open image generator"). Its ID is unchanged, so a hotkey you set stays.
+- An endpoint you chose in the LLM Endpoint Manager is no longer replaced by another one. If it is switched off, deleted or its stored key is missing, nothing is sent and the message says why.
+- In ComfyUI mode the negative prompt is locked, with the reason, when the workflow has no text node of its own for it.
+- Image Playground is no longer described as running on your device; newer systems compute the image in Apple's Private Cloud Compute.
+
+### Fixed
+
+- "Insert" works while the sidebar has the focus, keeps selected text and does not cut into properties or code blocks.
+- History entries that differ only in task, image, crop, strength or workflow no longer replace each other.
+- Docs: every request the plugin sends is listed, button and setting names match the app, a note says that servers requiring an API key are not supported, and the README no longer claims that server mode sends a reference image unchanged (it is scaled and cropped to the chosen size first).
+
 ## [0.29.3] — 2026-12-23
 
 ### Fixed

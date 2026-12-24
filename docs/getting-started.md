@@ -14,7 +14,7 @@ Follow one of the [install routes in the README](https://github.com/johannes-kai
 
 ## 2. Open the generator
 
-Click the image-plus icon in the ribbon, or run the command **Open generator** from the command palette. The generator opens in the right sidebar with two tabs, Generate and History.
+Click the image-plus icon in the ribbon, or run the command **Open sidebar** from the command palette. The generator opens in the right sidebar with two tabs, Generate and History.
 
 ## 3. Download the model
 
@@ -36,12 +36,12 @@ The files are stored outside your vault, so they are never synced. If your GPU c
 ## 5. Keep the result
 
 - **Create** saves the image as an attachment and opens it. Set **Create button** to **Image + note** in the settings if you also want a note with the recipe (prompt, seed, steps, size) in its frontmatter.
-- **Insert** saves the image and embeds it at the cursor of the note you have open.
+- **Insert** saves the image and embeds it at the cursor of the note you have open. Selected text stays, and the image goes after it.
 
 Every run is kept in the **History** tab, from where a click loads the recipe back into Generate.
 
 ## Where to go next
 
 - Start from an image you already have: pick one under **Reference** and set **Change strength**.
-- Use a server (Draw Things, AUTOMATIC1111, Forge, SD.Next), your own ComfyUI workflow or, on a phone, Image Playground: switch **Engine** under **Settings → Local Image Generator**. The README has a section on [setting up a server](https://github.com/johannes-kaindl/local-image-generator/blob/main/README.md#setting-up-a-server-optional).
+- Use a server (Draw Things, AUTOMATIC1111, Forge, SD.Next), your own ComfyUI workflows or, on a phone, Image Playground: switch **Engine** under **Settings → Local Image Generator**. The README has sections on [setting up a server](https://github.com/johannes-kaindl/local-image-generator/blob/main/README.md#setting-up-a-server-optional), on [setting up ComfyUI](https://github.com/johannes-kaindl/local-image-generator/blob/main/README.md#setting-up-comfyui-optional) and on [what ComfyUI mode can do](https://github.com/johannes-kaindl/local-image-generator/blob/main/README.md#comfyui-tasks), such as repainting part of an image.
 - Something went wrong? [Troubleshooting](troubleshooting.md).
