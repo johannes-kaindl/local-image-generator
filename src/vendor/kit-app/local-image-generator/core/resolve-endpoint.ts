@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/local-image-generator/core/resolve-endpoint.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/apps/local-image-generator/core/resolve-endpoint.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Zwei Rollen an einem LLM Endpoint Manager statt zwei Settings-Felder (Entscheidung
 // Johannes 2026-09-17, Welle 7). Server- und Comfy-Modus fragen unabhängig voneinander nach
 // einem Endpunkt der Capability "image"; ohne installierten Manager bleibt `settings.endpoint`
@@ -37,6 +37,8 @@ export async function resolveImageEndpoint(
       local: localImageEndpoints(localEndpoint),
       capability: "image",
       choice,
+      // Zusage: Text geht nur an den gewählten Endpunkt. Fällt er aus (abgeschaltet, gelöscht, ohne Schlüssel), springt keiner ein (`strictChoice`).
+      strictChoice: true,
       caller: `local-image-generator/${role}`,
     },
     ping,

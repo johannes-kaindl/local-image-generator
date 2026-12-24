@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/local-image-generator/core/note.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/apps/local-image-generator/core/note.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Ergebnis-Notiz — pure Builder: Frontmatter + Embed. Kein Vault-Zugriff;
 // Pfad und Link kommen von außen. Muster übernommen von image-to-markdown/src/img_to_md.ts
 // (lines[]-Builder, IO injiziert) — dessen schwaches Escaping aber NICHT: das Quoting
@@ -18,6 +18,7 @@ const FM_ORDER = [
   "denoising",
   "init_image",
   "init_crop",
+  "references",
   "model",
   "width",
   "height",
@@ -71,6 +72,7 @@ export function buildImageNote(params: GenParams, imageLink: string): string {
     ...(params.initImage !== null ? { init_image: linkOrText(params.initImage) } : {}),
     // Der gerechnete Bildbereich der Vorlage (x, y, Breite, Hoehe, relativ zum Original).
     ...(params.initCrop !== null ? { init_crop: formatCrop(params.initCrop) } : {}),
+    ...(params.references !== undefined && params.references.length > 0 ? { references: params.references.map(linkOrText) } : {}),
     model: params.model,
     width: params.width,
     height: params.height,

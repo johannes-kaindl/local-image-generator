@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/local-image-generator/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/apps/local-image-generator/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Settings (UI-STANDARD §5): Server, Ausgabe, Presets, plus ein einmaliger Legacy-Cache-
 // Aufräumer für Bestandsinstallationen.
 //
@@ -10,6 +10,7 @@
 // derselben Zeile), der Preset-Editor (zeichnet je Preset eine eigene Zeile) und der
 // Legacy-Cache-Aufräumer (erscheint erst nach einem asynchronen Check). Die Modell-Zeile der
 // eingebauten Engine ist der Kit-Baustein `model-row`. Alles andere sind reine Controls.
+import { extendedClassified } from "../../../kit/comfy-extra";
 import { App, Notice, PluginSettingTab, Setting, type Plugin, type SettingDefinitionItem } from "obsidian";
 import { sumBytes } from "../../../kit/asset-bytes";
 import { STEPS } from "../core/generation";
@@ -122,6 +123,11 @@ export class LigSettingTab extends PluginSettingTab {
       desc: t("settings.workflow.desc"),
       render: (setting) => this.renderWorkflow(setting),
     };
+    const freeRow: SettingDefinitionItem<keyof LigSettings> = {
+      name: t("settings.comfyFree.name"),
+      desc: t("settings.comfyFree.desc"),
+      control: { type: "toggle", key: "comfyFreeAfterRun" },
+    };
     // Image Playground (seit Welle 13): kein Endpunkt, kein Server — nur ein
     // Kurzbefehl-Name. Die Beschreibung nennt die Ehrlichkeits-Grenzen ausdruecklich
     // (Auftrag C): stilisierte Ausgaben, keine Fotorealistik, keine Negativ-Prompts/Maße,
@@ -185,7 +191,7 @@ export class LigSettingTab extends PluginSettingTab {
             desc: t("settings.noteFolderDesc"),
             control: { type: "folder", key: "noteFolder" },
           },
-          ...(mode === "comfy" ? [workflowRow] : []),
+          ...(mode === "comfy" ? [workflowRow, freeRow] : []),
         ],
       },
       {
@@ -391,6 +397,7 @@ export class LigSettingTab extends PluginSettingTab {
       openManager: t("settings.endpointSource.openManager"),
       pickEndpoint: t("settings.endpointSource.pickEndpoint"),
       automatic: t("settings.endpointSource.automatic"),
+      choiceGone: t("settings.endpointSource.choiceGone"),
       importLocal: t("settings.endpointSource.importLocal"),
       imported: (r) => t("settings.endpointSource.imported", r.added.length, r.merged.length),
       importFailed: t("settings.endpointSource.importFailed"),
@@ -407,6 +414,7 @@ export class LigSettingTab extends PluginSettingTab {
       capability: "image",
       modelRow: false,
       caller: `local-image-generator/${role}`,
+      strictChoice: true,
       choice: () => (role === "comfy" ? this.host.settings.comfyEndpointChoice : this.host.settings.serverEndpointChoice),
       setChoice: async (c) => {
         if (role === "comfy") this.host.settings.comfyEndpointChoice = c;
@@ -492,7 +500,7 @@ export class LigSettingTab extends PluginSettingTab {
     for (const e of lib.entries) {
       const li = list.createEl("li");
       li.createSpan({ text: e.file, cls: "lig-workflow-file" });
-      const c = e.classified;
+      const c = extendedClassified(e);
       if (c.role === null) {
         li.createSpan({ text: ` — ${t("settings.workflow.rejected", workflowProblemText(c.error))}`, cls: "lig-workflow-problem mod-warning" });
       } else {

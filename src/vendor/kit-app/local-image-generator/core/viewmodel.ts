@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/local-image-generator/core/viewmodel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/apps/local-image-generator/core/viewmodel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // State → ViewModel als pure Funktion (UI-STANDARD §6). Die View rendert nur das
 // ViewModel, trifft keine Entscheidungen.
 import { getLang, t } from "../../../kit/i18n";
@@ -7,9 +7,11 @@ import { sumBytes } from "../../../kit/asset-bytes";
 import { formatBytes as kitFormatBytes } from "../../../kit/format-bytes";
 import { backendCapabilities, toBackendContext, type ComfyTask, type SizeOption } from "./generation";
 import { filesFor, modelById,  type BuiltinModelId } from "./model-manifest";
-import { activeEntry, entriesOf, type ActiveWorkflow, type LibraryState, type WorkflowProblem } from "../../../kit/comfy-library";
+import type { LibraryState } from "../../../kit/comfy-library";
+import type { ComfySystemStats } from "../../../kit/comfy-client";
+import { extendedClassified, type ExtendedProblem, type ExtendedWorkflow } from "../../../kit/comfy-extra";
+import { taskActive, taskEntries } from "./comfy-tasks";
 import type { EngineChoice } from "./settings";
-import type { WorkflowRole } from "../../../kit/comfy-workflow";
 import { cropEquals, type Crop } from "../../../kit/crop";
 
 /** Erreichbarkeit/Konfiguration des A1111-kompatiblen Servers: ersetzt die
@@ -81,7 +83,9 @@ export interface GenParams {
   /** ComfyUI-Aufgabe, wenn es kein Erzeugen war. Bei `upscale` sind `prompt`, `negativePrompt`, `seed`, `steps` und
    *  `cfg` KEIN Teil des Rezepts (Hochskalieren hat keine): jeder Schreiber (Notiz, API, Verlauf) verzweigt auf `task`
    *  und gibt sie nicht weiter. */
-  task?: "edit" | "upscale";
+  task?: "edit" | "upscale" | "inpaint" | "references" | "img2img" | "controlnet-canny";
+  /** Vault-Pfade der zusätzlichen Referenzbilder (ohne die Vorlage in `initImage`); nur bei `references`. */
+  references?: string[];
   /** Dateiname des ComfyUI-Workflows im Workflow-Ordner; fehlt ausserhalb des comfy-Modus. */
   workflow?: string;
 }
@@ -102,7 +106,13 @@ export interface PanelState {
   /** Gewaehlte Aufgabe im comfy-Modus (Laufzeitzustand des Panels, Start: Erzeugen). */
   comfyTask: ComfyTask;
   /** Gewaehlte Datei je Rolle (settings.comfyWorkflowSelection). */
-  comfySelection: { txt2img: string; edit: string; upscale: string };
+  comfySelection: Record<ComfyTask, string>;
+  /** Speicher des ComfyUI-Servers (`/system_stats`), zuletzt gemessen; `null` ohne Antwort. */
+  comfyMemory: ComfySystemStats | null;
+  /** Nur `inpaint`: die gemalte Maske (PNG, weiß auf schwarz) zur gewählten Vorlage samt Ausschnitt; `null` ohne. */
+  mask: { dataUrl: string } | null;
+  /** Nur `references`: die zusätzlichen Referenzbilder in der Reihenfolge der `LoadImage`-Knoten hinter der Vorlage. */
+  extraRefs: { path: string; dataUrl: string }[];
   /** Aenderungsstaerke des Denoise-Reglers, null wenn keine Vorlage gesetzt ist. Liegt im
    *  State (nicht nur im DOM), weil `recipeUnchanged` sie vergleichen muss: derselbe Seed
    *  mit anderer Staerke ergibt ein anderes Bild. */
@@ -166,7 +176,15 @@ export interface PanelViewModel {
     selected: string | null;
   } | null;
   /** Beschriftung des Hauptknopfs. */
-  generateLabel: "generate" | "edit" | "upscale";
+  generateLabel: "generate" | "edit" | "upscale" | "inpaint" | "references" | "img2img" | "controlnet-canny";
+  /** Freier Speicher des ComfyUI-Servers als fertige Zeile; `null` ausserhalb von comfy oder ohne Messung. */
+  comfyMemory: string | null;
+  /** `inpaint`: Zeile für die Maske; `null` sonst. */
+  mask: { painted: boolean; enabled: boolean } | null;
+  /** `references`: wie viele Bilder neben der Vorlage der Workflow verlangt; `null` sonst. */
+  references: { need: number } | null;
+  /** Server-Modus mit Vorlage: Masken und weitere Referenzbilder gibt es dort nicht. */
+  comfyOnlyHint: boolean;
   controls: {
     /** Prompt-Feld (Hochskalieren hat keins); `chips` die Stil-Bausteine, nur beim Erzeugen. */
     prompt: boolean;
@@ -174,6 +192,8 @@ export interface PanelViewModel {
     /** Vorlage ist Pflicht (Bearbeiten, Hochskalieren): ohne sie bleibt der Knopf gesperrt. */
     initRequired: boolean;
     negative: boolean;
+    /** comfy-Erzeugen mit einem Workflow ohne eigenen Negativ-Knoten: Feld sichtbar, aber gesperrt. */
+    negativeLocked: boolean;
     cfg: boolean;
     size: boolean;
     /** Die Groessen, aus denen bei sichtbarer Groessen-Zeile gewaehlt werden darf — null im
@@ -243,7 +263,7 @@ export function formatBytes(n: number): string {
  *  davon unabhängig: der würfelt den Seed vorher neu und ist nie an generateEnabled
  *  gebunden (generate-panel.ts). */
 /** Was das Panel zuletzt als aktiven Workflow gezeigt hat — Grundlage fuer `workflowStepsFor`. */
-export type RenderedWorkflow = { role: WorkflowRole; file: string; steps: number | null };
+export type RenderedWorkflow = { role: ExtendedWorkflow["role"]; file: string; steps: number | null };
 
 /** Steps-Startwert bei einem Wechsel des aktiven Workflows, `null` = Regler stehen lassen. Nur ein anderer Workflow
  *  DERSELBEN Aufgabe bringt seine Schrittzahl mit; ein Aufgabenwechsel (Erzeugen ↔ Bearbeiten) laesst eine von Hand
@@ -255,8 +275,8 @@ export function workflowStepsFor(prev: RenderedWorkflow | null, next: RenderedWo
 }
 
 /** Der Workflow, mit dem die gewaehlte Aufgabe rechnen wuerde — null ohne gueltigen. */
-export function comfyActive(s: Pick<PanelState, "comfyLibrary" | "comfyTask" | "comfySelection">): ActiveWorkflow | null {
-  return activeEntry(s.comfyLibrary, s.comfyTask, s.comfySelection[s.comfyTask]);
+export function comfyActive(s: Pick<PanelState, "comfyLibrary" | "comfyTask" | "comfySelection">): ExtendedWorkflow | null {
+  return taskActive(s.comfyLibrary, s.comfyTask, s.comfySelection[s.comfyTask]);
 }
 
 /** comfy: dasselbe Rezept ist dieselbe Aufgabe mit demselben Workflow und denselben Werten, die die Aufgabe nimmt.
@@ -272,7 +292,22 @@ function comfyRecipeUnchanged(s: PanelState): boolean {
   if (task === "upscale") return sameInit;
   const sameRecipe = p.prompt === s.prompt && p.seed === s.seed && p.steps === s.steps;
   if (task === "edit") return sameRecipe && sameInit;
-  return sameRecipe && p.negativePrompt === s.negativePrompt && p.width === s.width && p.height === s.height;
+  // Die Maske gehoert zum Rezept und ist nicht vergleichbar gespeichert: ein Inpainting sperrt nie.
+  if (task === "inpaint") return false;
+  if (task === "references") {
+    const paths = s.extraRefs.map((r) => r.path);
+    return sameRecipe && sameInit && JSON.stringify(p.references ?? []) === JSON.stringify(paths.slice(0, referenceNeed(active)));
+  }
+  const takesNegative = backendCapabilities({ mode: "comfy", task, workflow: active }).negativePrompt;
+  const sameText = sameRecipe && p.negativePrompt === (takesNegative ? s.negativePrompt : "");
+  if (task === "img2img") return sameText && sameInit && p.denoising === s.denoising;
+  const sameSize = p.width === s.width && p.height === s.height;
+  return sameText && sameSize && (task !== "controlnet-canny" || sameInit);
+}
+
+/** Wie viele Bilder neben der Vorlage der Workflow verlangt. */
+function referenceNeed(w: ExtendedWorkflow | null): number {
+  return w !== null && w.role === "references" ? w.slots.images.length - 1 : 0;
 }
 
 function recipeUnchanged(s: PanelState): boolean {
@@ -326,8 +361,9 @@ function comfyStatus(s: PanelState): PanelViewModel["status"] {
     // Ist die gewaehlte Datei (oder die einzige im Ordner) ungueltig, sagt der Grund mehr als „kein gueltiger
     // Workflow“: der Nutzer soll wissen, WAS er an seinem Graphen aendern muss.
     const named = lib.entries.find((e) => e.file === s.comfySelection[s.comfyTask]) ?? (lib.entries.length === 1 ? lib.entries[0] : undefined);
-    if (named !== undefined && named.classified.role === null) {
-      return { icon: "circle-x", text: `${named.file}: ${workflowProblemText(named.classified.error)}`, cls: "is-error" };
+    const judged = named === undefined ? null : extendedClassified(named);
+    if (named !== undefined && judged !== null && judged.role === null) {
+      return { icon: "circle-x", text: `${named.file}: ${workflowProblemText(judged.error)}`, cls: "is-error" };
     }
     return { icon: "circle-x", text: t("comfy.task.none", t(`workflow.role.${s.comfyTask}`)), cls: "is-error" };
   }
@@ -354,8 +390,9 @@ function comfyStatus(s: PanelState): PanelViewModel["status"] {
 
 /** Ein Satz je Ausgang, kein generisches "Workflow ungueltig": der Nutzer soll wissen,
  *  WAS er an seinem Graphen aendern muss. */
-export function workflowProblemText(p: WorkflowProblem): string {
+export function workflowProblemText(p: ExtendedProblem): string {
   switch (p.kind) {
+    case "mask-channel": return t("workflow.err.maskChannel");
     case "json": return t("workflow.err.json");
     case "not-an-object": return t("workflow.err.notAnObject");
     case "no-sampler": return t("workflow.err.noSampler");
@@ -488,8 +525,12 @@ export function buildViewModel(s: PanelState): PanelViewModel {
       : s.server.kind === "ok" && (!comfy || comfyActive(s) !== null);
   const task: ComfyTask = comfy ? s.comfyTask : "txt2img";
   const caps = backendCapabilities(toBackendContext(s.mode, s.builtinModel, { task, workflow: comfy ? comfyActive(s) : null }));
+  // Gesperrt: es gibt einen Erzeugen-Workflow, aber er nimmt keinen Negativ-Prompt.
+  const negativeLocked = comfy && task === "txt2img" && comfyActive(s) !== null && !caps.negativePrompt;
   // Pflichten der Aufgabe: ein Prompt nur, wo es einen gibt, eine Vorlage, wo sie Pflicht ist.
-  const inputsReady = (!caps.prompt || s.prompt.trim().length > 0) && (!caps.initRequired || s.initImage !== null);
+  const need = referenceNeed(comfy ? comfyActive(s) : null);
+  const inputsReady = (!caps.prompt || s.prompt.trim().length > 0) && (!caps.initRequired || s.initImage !== null)
+    && (task !== "inpaint" || s.mask !== null) && (task !== "references" || s.extraRefs.length >= need);
 
   const status = builtin ? engineStatus(s) : playground ? playgroundStatus(s) : comfy ? comfyStatus(s) : serverStatus(s);
   const empty = builtin ? engineEmpty(s, busy) : playground ? playgroundEmpty(s, busy) : comfy ? comfyEmpty(s, busy) : serverEmpty(s, busy);
@@ -510,11 +551,17 @@ export function buildViewModel(s: PanelState): PanelViewModel {
     showImage: s.image !== null,
     comfy: comfy ? comfyChoice(s) : null,
     generateLabel: task === "txt2img" ? "generate" : task,
+    comfyMemory: comfy && s.comfyMemory !== null ? memoryText(s.comfyMemory) : null,
+    mask: task === "inpaint" ? { painted: s.mask !== null, enabled: s.initImage !== null && !busy } : null,
+    references: task === "references" ? { need } : null,
+    comfyOnlyHint: s.mode === "server",
     controls: {
       prompt: caps.prompt,
       chips: caps.prompt && task === "txt2img",
       initRequired: caps.initRequired,
-      negative: caps.negativePrompt,
+      // Ohne eigenen Negativ-Knoten bleibt das Feld sichtbar, aber gesperrt und mit Grund (statt still zu verschwinden).
+      negative: caps.negativePrompt || negativeLocked,
+      negativeLocked,
       cfg: caps.cfg,
       // Sichtbar, sobald es etwas zu WAEHLEN gibt — nicht „ist es Modell X".
       size: caps.size,
@@ -537,16 +584,23 @@ export function buildViewModel(s: PanelState): PanelViewModel {
   };
 }
 
-const TASKS: readonly ComfyTask[] = ["txt2img", "edit", "upscale"];
+const TASKS: readonly ComfyTask[] = ["txt2img", "edit", "img2img", "controlnet-canny", "inpaint", "references", "upscale"];
+
+/** Eine eigene Grafikkarte zaehlt mit ihrem Speicher; Apple und CPU teilen sich den des Systems. */
+function memoryText(m: ComfySystemStats): string {
+  const gpu = m.devices[0];
+  if (gpu !== undefined && gpu.type !== "mps" && gpu.type !== "cpu") return t("comfy.memoryGpu", formatBytes(gpu.vramFree), formatBytes(gpu.vramTotal));
+  return t("comfy.memory", formatBytes(m.ramFree), formatBytes(m.ramTotal));
+}
 
 /** Aufgaben-Schalter und Dropdown. Gleiche Anzeigenamen (`a.json`, `a.api.json`) bekommen den Dateinamen, damit zwei
  *  Eintraege nie gleich aussehen. */
 function comfyChoice(s: PanelState): NonNullable<PanelViewModel["comfy"]> {
   const tasks = TASKS.map((task) => {
-    const enabled = activeEntry(s.comfyLibrary, task, s.comfySelection[task]) !== null;
+    const enabled = taskActive(s.comfyLibrary, task, s.comfySelection[task]) !== null;
     return { task, enabled, reason: enabled ? null : t("comfy.task.none", t(`workflow.role.${task}`)) };
   });
-  const entries = entriesOf(s.comfyLibrary, s.comfyTask);
+  const entries = taskEntries(s.comfyLibrary, s.comfyTask);
   const names = entries.map((e) => e.name);
   const options = entries.map((e) => ({
     file: e.file,

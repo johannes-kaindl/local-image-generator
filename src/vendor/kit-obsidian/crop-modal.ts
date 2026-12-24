@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/obsidian/crop-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/obsidian/crop-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /**
  * Ausschnitt-Wahl (UI-STANDARD §8 ergänzt): das Bild mit einem quadratischen Rahmen darüber. Ziehen am Rahmen verschiebt, der Griff unten rechts
  * skaliert; `onChoose(crop)` bekommt den Rahmen, `onChoose(null)` heißt „ganzes Bild“ (keine Wahl), Abbrechen ruft nichts.
@@ -82,6 +82,7 @@ export class CropModal extends Modal {
   onOpen(): void {
     const { contentEl, titleEl } = this;
     const { strings } = this.opts;
+    this.modalEl.addClass("okit-titled-modal");
     titleEl.setText(strings.title);
     contentEl.addClass("okit-crop-modal");
     // Obsidians addClass wirft bei einem Leerzeichen (InvalidCharacterError) — mehrere Klassen einzeln.

@@ -1,12 +1,12 @@
-// vendored from obsidian-kit@0.161.1, src/apps/local-image-generator/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/apps/local-image-generator/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`local-image-generator:<name>`), under the contract of the kit (`cli-actions`).
 // Nothing here generates an image, loads a model or writes to the vault. All of them but `history-clear` only read;
 // `history-clear` empties the history the plugin keeps in its own data. Each action asks the same function the surface asks
 // (`api.status()`, `loadComfyLibrary()`, `checkServer()`, `clearHistory()`, the history behind the History tab) and turns
 // the result into an answer. The answers are English and do not go through the plugin's i18n.
 import type { App } from "obsidian";
-import type { ActiveWorkflow, LibraryState } from "../../../kit/comfy-library";
-import type { WorkflowRole } from "../../../kit/comfy-workflow";
+import type { LibraryState } from "../../../kit/comfy-library";
+import { extendedClassified, type ExtendedWorkflow } from "../../../kit/comfy-extra";
 import { HISTORY_LIMIT } from "../core/history";
 import type { BuiltinModelId } from "../core/model-manifest";
 import type { ImageGenerationApi } from "../core/plugin-api";
@@ -16,6 +16,7 @@ import type { CliAction } from "../../../kit-obsidian/cli-actions";
 import { findEndpointManager } from "../../../kit-obsidian/endpoint-source";
 import { CliActionError, cliCount, cliNumberParam, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
 import { withTimeout } from "../../../kit/timeout";
+import type { ComfyTask } from "../core/generation";
 
 /** What the actions need from the plugin. The plugin itself is the host, so every call reads the current state. */
 export interface CliHost {
@@ -26,7 +27,7 @@ export interface CliHost {
   getEngineState(): EngineState;
   serverState(): ServerState;
   comfyLibrary(): LibraryState;
-  comfyWorkflow(role: WorkflowRole): ActiveWorkflow | null;
+  comfyWorkflow(role: ComfyTask): ExtendedWorkflow | null;
   loadComfyLibrary(): Promise<LibraryState>;
   checkServer(): Promise<ServerState>;
   clearHistory(): Promise<void>;
@@ -35,7 +36,7 @@ export interface CliHost {
 const HISTORY_DEFAULT = 10;
 /** The longest `check-server` waits, from the first probe of an LLM Endpoint Manager to the answer of the server. */
 const CHECK_SERVER_DEADLINE_MS = 240_000;
-const ROLES: readonly WorkflowRole[] = ["txt2img", "edit", "upscale"];
+const ROLES: readonly ComfyTask[] = ["txt2img", "edit", "img2img", "controlnet-canny", "inpaint", "references", "upscale"];
 
 
 const usesServer = (s: LigSettings): boolean => s.engine === "server" || s.engine === "comfy";
@@ -62,13 +63,14 @@ function comfyState(host: CliHost): Record<string, unknown> {
   const state: Record<string, unknown> = {
     workflow_folder: cliStateText(host.settings.comfyWorkflowFolder),
     workflow_library: library.kind,
+    free_after_run: host.settings.comfyFreeAfterRun,
   };
   if (library.kind !== "ok") return state;
   for (const role of ROLES) {
     state[`workflow_${role}`] = cliStateText(host.comfyWorkflow(role)?.file ?? "none");
   }
   state.workflow_files = library.entries.length;
-  state.workflow_files_unusable = library.entries.filter((e) => e.classified.role === null).length;
+  state.workflow_files_unusable = library.entries.filter((e) => extendedClassified(e).role === null).length;
   return state;
 }
 
@@ -148,7 +150,7 @@ async function listWorkflows(host: CliHost): Promise<CliOutcome> {
     throw new CliActionError("not-found", `the workflow folder ${cliStateText(library.folder)} is not in the vault`, "Create the folder or choose another one in the settings of the plugin.");
   }
   const files = library.entries.map((e) => {
-    const c = e.classified;
+    const c = extendedClassified(e);
     return {
       file: e.file,
       path: e.path,
@@ -225,7 +227,7 @@ export function imageCliActions(host: CliHost): CliAction[] {
     },
     {
       name: "workflows",
-      description: "Read the ComfyUI workflow folder of the settings and name each file's role (generate, edit, upscale) or why it cannot be used.",
+      description: "Read the ComfyUI workflow folder of the settings and name each file's role (generate, edit, inpaint, references, upscale) or why it cannot be used.",
       writes: false,
       run: () => listWorkflows(host),
     },

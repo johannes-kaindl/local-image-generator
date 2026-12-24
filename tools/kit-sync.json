@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.161.1"
+      "ref": "0.166.0"
     },
     "code-kit": {
-      "ref": "0.131.1"
+      "ref": "0.143.0"
     }
   },
   "targets": [
@@ -96,7 +96,8 @@
         "sketch-view",
         "text-anchor",
         "text-window",
-        "word-diff"
+        "word-diff",
+        "comfy-extra"
       ]
     },
     {
@@ -107,7 +108,8 @@
         "asset-store",
         "cache-download",
         "gpu-probe",
-        "svg-guard"
+        "svg-guard",
+        "clipboard"
       ],
       "rewrite": [
         [
@@ -140,7 +142,9 @@
         "tasknotes-source",
         "tool-provider",
         "vault-crews-source",
-        "vault-write-guard"
+        "vault-write-guard",
+        "visible-path",
+        "endpoint-origin"
       ],
       "rewrite": [
         [
@@ -236,7 +240,16 @@
         "sketch-strings",
         "sketch-surface",
         "sketch-types",
-        "write-ports"
+        "write-ports",
+        "clipboard",
+        "collapsible",
+        "dropdown-measure",
+        "endpoint-list",
+        "endpoint-status-text",
+        "llm-connection-strings",
+        "main-markdown-view",
+        "request-section",
+        "request-session"
       ],
       "rewrite": [
         [
@@ -308,7 +321,8 @@
         "resolve-endpoint",
         "settings",
         "txt2img",
-        "viewmodel"
+        "viewmodel",
+        "comfy-tasks"
       ],
       "rewrite": [
         [
@@ -399,7 +413,8 @@
         "png",
         "settings-tab",
         "view",
-        "sketch-init"
+        "sketch-init",
+        "mask-paint"
       ],
       "rewrite": [
         [

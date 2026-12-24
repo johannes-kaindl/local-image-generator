@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/obsidian/sketch-strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/obsidian/sketch-strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Texte der Skizzen-Fläche und des Skizzen-Fensters (EN/DE), nach dem Muster von `panel-accept-strings` (Teil-Merge über dem Standard der Sprache, UI-STANDARD § 10).
  *  Die Sprache kommt aus `lang`, sonst aus Obsidian (`readObsidianLanguage`, `pickLang`); fehlt beides, gilt Englisch. Ein ausdrückliches `undefined` überschreibt nichts.
  *  Die Farb- und Breitennamen stehen als Text am Knopf (nie nur Farbe, Johannes ist rot-grün-schwach: die Knöpfe tragen den Namen). */
@@ -45,6 +45,8 @@ export interface SketchStrings {
   saveFailed: string;
   /** Die Datei wurde während der Sitzung anderswo geändert oder ersetzt: der Stand liegt als neue Datei (`path`). */
   changedElsewhere: (path: string) => string;
+  /** Der gewählte Ordner (`folder`) ließ sich nicht benutzen; die Datei liegt stattdessen unter `path`. */
+  folderUnusable: (folder: string, path: string) => string;
   keptChangedElsewhere: (path: string) => string;
 }
 
@@ -82,6 +84,7 @@ export const SKETCH_STRINGS_EN: SketchStrings = {
   discardCancel: "Keep drawing",
   foreignFile: "This file was not written by DrawPad or was changed since. It is not drawn on; it can serve as a template.",
   saveFailed: "The sketch could not be saved.",
+  folderUnusable: (folder, path) => `The folder "${folder}" can’t be used, so the sketch was saved as ${path}`,
   changedElsewhere: (path) => `The sketch was changed elsewhere in the meantime. Your version is saved as a new file: ${path}`,
   keptChangedElsewhere: (path) => `The sketch was changed elsewhere in the meantime, so it is kept: ${path}`,
 };
@@ -118,6 +121,7 @@ export const SKETCH_STRINGS_DE: SketchStrings = {
   discardCancel: "Weiterzeichnen",
   foreignFile: "Diese Datei stammt nicht von DrawPad oder wurde seither verändert. Es wird nicht darauf weitergezeichnet; sie kann als Vorlage dienen.",
   saveFailed: "Die Skizze konnte nicht gespeichert werden.",
+  folderUnusable: (folder, path) => `Der Ordner „${folder}“ lässt sich nicht benutzen, die Skizze liegt als ${path}`,
   changedElsewhere: (path) => `Die Skizze wurde inzwischen anderswo geändert — dein Stand liegt als neue Datei: ${path}`,
   keptChangedElsewhere: (path) => `Die Skizze wurde inzwischen anderswo geändert und bleibt deshalb erhalten: ${path}`,
 };

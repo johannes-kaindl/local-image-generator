@@ -1,12 +1,12 @@
-// vendored from obsidian-kit@0.161.1, src/apps/local-image-generator/core/params.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/apps/local-image-generator/core/params.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { backendCapabilities, toBackendContext, CFG, DEFAULT_SIZE, DENOISING, type ComfyTask, type SizeOption } from "./generation";
 import type { BuiltinModelId } from "./model-manifest";
 import { isoStamp } from "./filename";
 import type { EngineChoice } from "./settings";
 import type { GenParams } from "./viewmodel";
 import { parseCrop } from "../../../kit/crop";
-import type { ActiveWorkflow } from "../../../kit/comfy-library";
-import { clampInt } from "../../../kit/num";
+import type { ExtendedWorkflow } from "../../../kit/comfy-extra";
+import { clamp, clampInt } from "../../../kit/num";
 
 /** Was ein Aufrufer wuenschen darf. Nur `prompt` ist Pflicht. */
 export interface HardenInput {
@@ -45,7 +45,7 @@ export interface HardenContext {
   builtinModel: BuiltinModelId;
   /** Aufgabe und aktiver Workflow im comfy-Modus (ausserhalb ungenutzt) — `backendCapabilities` urteilt daraus.
    *  Pflichtfeld aus demselben Grund wie `builtinModel`: ein optionales Feld waere wieder ein stiller Default. */
-  comfy: { task: ComfyTask; workflow: ActiveWorkflow | null };
+  comfy: { task: ComfyTask; workflow: ExtendedWorkflow | null };
   /** Wird eingefroren — die Notiz beschreibt das Bild, das man sieht. */
   now: Date;
   /** Injiziert statt Math.random(), damit die Haertung testbar bleibt. */
@@ -67,14 +67,6 @@ function finite(value: number | undefined, fallback: number | (() => number)): n
   return typeof fallback === "function" ? fallback() : fallback;
 }
 
-/** Wie `clampInt`, aber ohne Runden — `denoising` ist ein Bruch. Eigene Funktion, weil das
- *  vendorte `clampInt` seinen Fallback UNGEPRUEFT zurueckgibt (LESSONS 2026-08-23); hier
- *  laeuft auch der Fallback durch die Klemme. */
-function clampFloat(v: number | undefined, min: number, max: number, fallback: number): number {
-  const n = v !== undefined && Number.isFinite(v) ? v : fallback;
-  return Math.min(max, Math.max(min, n));
-}
-
 /** Die naechstgelegene erlaubte Groesse aus `sizes` waehlen —
  *  "so wie sie heute schon Steps klemmt". Quadrierter
  *  euklidischer Abstand statt Wurzel (monoton, spart die sqrt, aendert das Ergebnis nicht) —
@@ -92,6 +84,12 @@ function nearestSize(width: number, height: number, sizes: readonly SizeOption[]
     }
   }
   return best;
+}
+
+/** Startwert ohne Angabe: im comfy-Modus der des img2img-Workflows, sonst der allgemeine. */
+function denoiseStart(ctx: HardenContext): number {
+  const w = ctx.mode === "comfy" ? ctx.comfy.workflow : null;
+  return w !== null && w.role === "img2img" ? w.slots.workflowDenoise : DENOISING.default;
 }
 
 export function hardenParams(input: HardenInput, ctx: HardenContext): GenParams {
@@ -116,7 +114,7 @@ export function hardenParams(input: HardenInput, ctx: HardenContext): GenParams 
   const steps = clampInt(input.steps ?? ctx.defaultSteps, caps.minSteps, caps.maxSteps, fallbackSteps);
   // Eine Vorlage ohne Denoise gibt es seit dem ComfyUI-Bearbeiten: es fuehrt die Vorlage als Referenz, nicht als
   // Startlatent — ein Wert hier waere eine Angabe ueber etwas, das nicht stattfindet.
-  const rawDenoising = wanted === undefined || !caps.denoising ? null : clampFloat(input.denoising, DENOISING.min, DENOISING.max, DENOISING.default);
+  const rawDenoising = wanted === undefined || !caps.denoising ? null : clamp(input.denoising ?? NaN, DENOISING.min, DENOISING.max, denoiseStart(ctx));
   // Seit 0.12 ohne Sonderfall: beide Backends melden den eingestellten Wert. Die
   // builtin-Engine interpoliert ihren Einstiegspunkt (denoiseEntry im Scheduler),
   // statt auf `steps` Positionen zu rasten.

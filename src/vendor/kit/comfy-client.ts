@@ -1,5 +1,6 @@
-// vendored from code-kit@0.131.1, src/ts/pure/comfy-client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-/** ComfyUI client: submit a workflow, wait for the result, fetch the image; upload templates for edit and upscale.
+// vendored from code-kit@0.143.0, src/ts/pure/comfy-client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+/** ComfyUI client: submit a workflow, wait for the result, fetch the image; upload templates for edit, upscale, img2img and
+ *  ControlNet; read the server's memory and unload its models.
  *
  *  The host injects the transport (HTTP, clock, sleep, optionally a WebSocket); nothing here does I/O. Every request
  *  is raced against the abort signal and `timeoutMs` (checked every `pollMs` through `sleep` and `now`); the request itself
@@ -12,7 +13,7 @@
  *
  *  Origin: local-image-generator `core/comfy/{client,progress}.ts` (obsidian-kit), itself from yijing-oracle.
  */
-import { patchEdit, patchUpscale, patchWorkflow, inspectWorkflow, type ComfyGraph } from "./comfy-workflow";
+import { patchControlNet, patchEdit, patchImg2img, patchUpscale, patchWorkflow, inspectWorkflow, type ComfyGraph } from "./comfy-workflow";
 import type { ActiveWorkflow } from "./comfy-library";
 import { base64ToBytes } from "./data-url";
 import { normalizeEndpoint } from "./endpoint";
@@ -40,6 +41,7 @@ export interface ComfyProgress {
 }
 
 export interface ComfyTransport {
+  /** Must not throw on an empty body: `/free` answers 200 with none. */
   postJson: (url: string, body: unknown) => Promise<{ status: number; json: unknown }>;
   getJson: (url: string) => Promise<{ status: number; json: unknown }>;
   getBase64: (url: string) => Promise<{ status: number; base64: string }>;
@@ -81,6 +83,14 @@ export interface ComfyImageResult {
   base64: string;
   width: number;
   height: number;
+}
+
+/** Memory as `GET /system_stats` reports it, in bytes. On Apple GPUs the device shares the system's memory. */
+export interface ComfySystemStats {
+  ramTotal: number;
+  ramFree: number;
+  /** The primary device comes first. */
+  devices: { name: string; type: string; vramTotal: number; vramFree: number }[];
 }
 
 interface ComfyImageRef {
@@ -219,7 +229,69 @@ export class ComfyClient {
     return withSize(await this.execute(graph, req.signal));
   }
 
-  /** Submit, wait, fetch: the path shared by the three tasks. */
+  /** Redraw an image after the prompt. `denoise` below 1 decides how far it moves from the template; the result has the
+   *  size of the template. */
+  async runImg2img(
+    wf: ActiveWorkflow,
+    req: { imagePng: Uint8Array; prompt: string; negativePrompt: string; seed: number; steps: number; denoise?: number; signal?: AbortSignal },
+  ): Promise<ComfyImageResult> {
+    if (wf.role !== "img2img") throw new Error(`comfy: workflow role mismatch (${wf.role}, expected img2img)`);
+    templateSizeOrThrow(req.imagePng, "redraw");
+    throwIfAborted(req.signal);
+    const imageName = await this.uploadImage(req.imagePng, req.signal);
+    const { prompt, negativePrompt, seed, steps, denoise } = req;
+    const graph = patchImg2img(JSON.parse(wf.json) as ComfyGraph, wf.slots, { prompt, negativePrompt, seed, steps, denoise, imageName });
+    throwIfAborted(req.signal);
+    return withSize(await this.execute(graph, req.signal));
+  }
+
+  /** Generate along the edges of a sketch. `width`/`height` are those of the result. */
+  async runControlNet(
+    wf: ActiveWorkflow,
+    req: ComfyImageRequest & { imagePng: Uint8Array; strength?: number },
+  ): Promise<ComfyImageResult> {
+    if (wf.role !== "controlnet-canny") throw new Error(`comfy: workflow role mismatch (${wf.role}, expected controlnet-canny)`);
+    templateSizeOrThrow(req.imagePng, "trace");
+    throwIfAborted(req.signal);
+    const imageName = await this.uploadImage(req.imagePng, req.signal);
+    const { prompt, negativePrompt, seed, steps, width, height, strength } = req;
+    const graph = patchControlNet(JSON.parse(wf.json) as ComfyGraph, wf.slots, { prompt, negativePrompt, seed, steps, width, height, strength, imageName });
+    throwIfAborted(req.signal);
+    return withSize(await this.execute(graph, req.signal));
+  }
+
+  /** Free and total memory of the server. */
+  async systemStats(signal?: AbortSignal): Promise<ComfySystemStats> {
+    const { status, json } = await this.bounded(() => this.transport.getJson(`${this.base}/system_stats`), signal);
+    if (status !== 200) throw new Error(`comfy: /system_stats HTTP ${status}`);
+    const r = json as { system?: { ram_total?: unknown; ram_free?: unknown }; devices?: unknown } | null;
+    const ramTotal = r?.system?.ram_total;
+    const ramFree = r?.system?.ram_free;
+    if (typeof ramTotal !== "number" || typeof ramFree !== "number" || !Array.isArray(r?.devices)) {
+      throw new Error("comfy: unexpected /system_stats response");
+    }
+    const devices = (r.devices as unknown[]).flatMap((raw) => {
+      const d = raw as { name?: unknown; type?: unknown; vram_total?: unknown; vram_free?: unknown } | null;
+      if (typeof d?.vram_total !== "number" || typeof d.vram_free !== "number") return [];
+      return [{
+        name: typeof d.name === "string" ? clipWithin(d.name, MAX_FIELD) : "",
+        type: typeof d.type === "string" ? clipWithin(d.type, MAX_FIELD) : "",
+        vramTotal: d.vram_total,
+        vramFree: d.vram_free,
+      }];
+    });
+    return { ramTotal, ramFree, devices };
+  }
+
+  /** Ask the server to unload its models and drop its caches. It only sets a flag that the queue worker acts on, so the
+   *  memory is not free yet when this returns. The server is shared: other users' next run loads its models again. */
+  async free(signal?: AbortSignal): Promise<void> {
+    const body = { unload_models: true, free_memory: true };
+    const { status } = await this.bounded(() => this.transport.postJson(`${this.base}/free`, body), signal);
+    if (status !== 200) throw new Error(`comfy: /free HTTP ${status}`);
+  }
+
+  /** Submit, wait, fetch: the path shared by all tasks. */
   private async execute(graph: ComfyGraph, signal?: AbortSignal): Promise<string> {
     let promptId: string | null = null;
     const socket = this.openProgressSocket(() => promptId);
@@ -374,6 +446,16 @@ export class ComfyClient {
 /** Longest edge of a template for upscaling. A model quadruples: 2048 px give 8192 px (PNG around 100 to 150 MB,
  *  base64 about 200 M characters, below the V8 string limit of about 536 M). */
 export const MAX_UPSCALE_EDGE = 2048;
+
+/** Longest edge of an img2img or ControlNet template: the sampler's memory grows with the area. */
+export const MAX_TEMPLATE_EDGE = 2048;
+
+function templateSizeOrThrow(png: Uint8Array, what: string): void {
+  const { width, height } = pngSizeOrThrow(png, "init image");
+  if (Math.max(width, height) > MAX_TEMPLATE_EDGE) {
+    throw new Error(`comfy: template too large to ${what} (${width}×${height}, longest edge at most ${MAX_TEMPLATE_EDGE} px) — scale it down or choose a crop first`);
+  }
+}
 
 function pngSizeOrThrow(png: Uint8Array, what: string): { width: number; height: number } {
   const size = readPngSize(png);

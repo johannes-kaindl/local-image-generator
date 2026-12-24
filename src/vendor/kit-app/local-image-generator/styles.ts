@@ -1,9 +1,10 @@
-// vendored from obsidian-kit@0.161.1, src/apps/local-image-generator/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/apps/local-image-generator/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { DROPDOWN_MEASURE_CSS } from "../../kit-obsidian/dropdown-measure";
 /** Das Stylesheet des Local Image Generators: nur Theme-Variablen (UI-STANDARD §3). Das Plugin erzeugt daraus mit den Kit-Konstanten seine `styles.css` (Store-Artefakt);
  *  die Reihenfolge ist Teil des Verhaltens: LOCAL_IMAGE_GENERATOR_CSS, HUB_CSS, …_PANEL_CSS, CROP_MODAL_CSS, SEGMENTED_CONTROL_CSS, …_COMFY_CSS, STATUS_INDICATOR_CSS, MODEL_ROW_CSS, …_HIDDEN_CSS. Für das Skizzen-Fenster (Knopf an der Vorlagen-Zeile) `SKETCH_SURFACE_CSS` und `SKETCH_MODAL_CSS` aus dem Kit. Dazu gehören für den Einstellungs-Tab (Runde 2) `NAMED_LIST_SETTINGS_CSS` und `SETTINGS_OVERVIEW_CSS` aus dem Kit: das Plugin setzt sie beim Zusammenbauen ein. */
 
 /** Das eigene Stylesheet (Präfix lig-), erster Teil: Panel, Reglerraster, Karte, Statuszeile. Davor steht nichts, danach HUB_CSS. */
-export const LOCAL_IMAGE_GENERATOR_CSS = `
+export const LOCAL_IMAGE_GENERATOR_CSS = DROPDOWN_MEASURE_CSS + `
 /* local-image-generator — Präfix: lig- · nur Obsidian-Theme-Variablen (UI-STANDARD §3) */
 .lig-panel { padding: var(--size-4-4); background: var(--background-primary); display: flex; flex-direction: column; gap: var(--size-4-3); }
 .lig-row { display: flex; align-items: center; gap: var(--size-4-2); flex-wrap: wrap; }
@@ -105,8 +106,18 @@ export const LOCAL_IMAGE_GENERATOR_PANEL_CSS = `
 /** Zwischen SEGMENTED_CONTROL_CSS und STATUS_INDICATOR_CSS: Aufgaben-Schalter, Workflow-Wahl, Dateiliste. */
 export const LOCAL_IMAGE_GENERATOR_COMFY_CSS = `
 /* ComfyUI: Aufgaben-Schalter und Workflow-Wahl ueber dem Prompt, Dateiliste in den Einstellungen. */
+.lig-mask-thumb { object-fit: contain; }
+.lig-references { display: flex; flex-direction: column; gap: var(--size-4-2); }
+.lig-comfy-only { white-space: normal; }
 .lig-comfy-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-4-2); }
+.lig-comfy-task { max-width: 100%; }
+/* Sieben Aufgaben passen in eine schmale Seitenleiste nur umgebrochen. */
+.lig-comfy-task .okit-segmented { flex-wrap: wrap; }
+.lig-comfy-choice { display: flex; flex: 1 1 14em; min-width: 0; align-items: center; gap: var(--size-4-2); }
 .lig-comfy-workflow { flex: 1 1 10em; min-width: 0; }
+.lig-negative-row { flex-wrap: wrap; }
+.lig-negative-row .lig-prompt { flex: 1 1 10em; width: auto; }
+.lig-negative-hint { flex: 1 0 100%; }
 .lig-workflow-list { margin: var(--size-2-2) 0 0; padding-inline-start: var(--size-4-5); font-size: var(--font-ui-small); }
 .lig-workflow-role { color: var(--text-muted); }
 `;

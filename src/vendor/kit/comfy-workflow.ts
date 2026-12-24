@@ -1,8 +1,9 @@
-// vendored from code-kit@0.131.1, src/ts/pure/comfy-workflow.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.143.0, src/ts/pure/comfy-workflow.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Read and patch a ComfyUI workflow in API format.
  *
  *  The insertion points are found through the explicit node links (`"positive": ["6", 0]`), not through class names, so
- *  one code path serves SDXL, Flux and Z-Image-Turbo graphs, which are built differently.
+ *  one code path serves SDXL, Flux and Z-Image-Turbo graphs, which are built differently. A text node is recognised by the
+ *  name of its prompt inputs ({@link TEXT_FIELDS}), and every one it has receives the prompt.
  *
  *  Origin: local-image-generator `core/comfy/workflow.ts` (obsidian-kit), itself from yijing-oracle.
  */
@@ -22,7 +23,7 @@ export type ComfyGraph = Record<string, ComfyNode>;
 
 export interface WorkflowSlots {
   sampler: string;
-  /** The node that receives the prompt in its `text` input: the node linked to `positive`, or the one text node upstream of it. */
+  /** The node that receives the prompt in its text inputs: the node linked to `positive`, or the one text node upstream of it. */
   positive: string;
   /** As `positive`, for the negative prompt. `null` when the negative side has no text node of its own (for example
    *  `ConditioningZeroOut` over the positive text): the negative prompt has no place then and `patchWorkflow` drops it. A host
@@ -59,12 +60,26 @@ function isNode(v: unknown): v is ComfyNode {
   return typeof n.class_type === "string" && typeof n.inputs === "object" && n.inputs !== null;
 }
 
+/** The prompt inputs of the text encode nodes, read off ComfyUI 0.43.0: `text` (`CLIPTextEncode`, SDXL refiner),
+ *  `text_g`/`text_l` (`CLIPTextEncodeSDXL`), `clip_l`/`t5xxl` (`CLIPTextEncodeFlux`), with `clip_g` (`CLIPTextEncodeSD3`)
+ *  and `llama` (`CLIPTextEncodeHiDream`). */
+const TEXT_FIELDS = ["text", "text_g", "text_l", "clip_l", "clip_g", "t5xxl", "llama"] as const;
+
+function textFields(n: ComfyNode): string[] {
+  return TEXT_FIELDS.filter((f) => f in n.inputs);
+}
+
+/** The same prompt into every prompt input the node has. */
+function writeText(n: ComfyNode, value: string): void {
+  for (const f of textFields(n)) n.inputs[f] = value;
+}
+
 /** A link in the API format is `[nodeId, outputIndex]`. */
 function refTarget(v: unknown): string | null {
   return Array.isArray(v) && typeof v[0] === "string" ? v[0] : null;
 }
 
-/** The nodes that take the prompt of one side of the sampler: `start` itself if it has a `text` input, else the nearest
+/** The nodes that take the prompt of one side of the sampler: `start` itself if it has a text input, else the nearest
  *  nodes with one upstream of it. A node that takes both `positive` and `negative` (`ControlNetApplyAdvanced`) is followed
  *  on the asked side only. */
 function textNodes(nodes: Record<string, unknown>, start: string, side: "positive" | "negative"): string[] {
@@ -75,7 +90,7 @@ function textNodes(nodes: Record<string, unknown>, start: string, side: "positiv
     const id = must(queue[head]);
     const n = nodes[id];
     if (!isNode(n)) continue;
-    if ("text" in n.inputs) {
+    if (textFields(n).length > 0) {
       found.push(id);
       continue;
     }
@@ -131,7 +146,7 @@ export function inspectWorkflow(graph: unknown): InspectResult {
   }
   const rawSteps = sampler.inputs.steps;
 
-  // The linked node need not be the text node (FluxGuidance in between): writing `text` there would lose the prompt silently.
+  // The linked node need not be the text node (FluxGuidance in between): writing a text there would lose the prompt silently.
   const positive = textNodes(nodes, must(resolved.positive), "positive");
   if (positive.length === 0) return { ok: false, error: { kind: "no-prompt-node" } };
   if (positive.length > 1) return { ok: false, error: { kind: "ambiguous-prompt-node", ids: positive } };
@@ -171,8 +186,8 @@ export interface PatchValues {
 export function patchWorkflow(graph: ComfyGraph, slots: WorkflowSlots, v: PatchValues): ComfyGraph {
   const out = structuredClone(graph);
 
-  must(out[slots.positive]).inputs.text = v.prompt;
-  if (slots.negative !== null) must(out[slots.negative]).inputs.text = v.negativePrompt;
+  writeText(must(out[slots.positive]), v.prompt);
+  if (slots.negative !== null) writeText(must(out[slots.negative]), v.negativePrompt);
   must(out[slots.sampler]).inputs[slots.seedField] = v.seed;
   must(out[slots.sampler]).inputs[slots.stepsField] = v.steps;
 
@@ -185,15 +200,18 @@ export function patchWorkflow(graph: ComfyGraph, slots: WorkflowSlots, v: PatchV
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// The role of a workflow, read off the graph: generate (txt2img), edit, upscale.
+// The role of a workflow, read off the graph: generate (txt2img), edit, upscale, img2img, ControlNet Canny.
 //
 // An image input is a node whose `image` input is a file name (string literal) and which takes no link itself (the shape
-// of ComfyUI's `LoadImage`). Without one, `inspectWorkflow` decides alone. Editing is deliberately narrow: the image has
-// to reach the sampler's latent, without `VAEEncode` (that is img2img with denoise, a different promise) and without
-// ControlNet (there the image only guides the conditioning). Both are refused with their own reason. Editing has no
-// negative slot: behind a reference node such as `ReferenceMultiLatent` both text nodes are reachable from `positive`.
+// of ComfyUI's `LoadImage`). Without one, `inspectWorkflow` decides alone. With one, the graph says what the image does:
+//  - img2img: it goes through `VAEEncode` (`pixels`) into the sampler's latent and the sampler's `denoise` is below 1.
+//    Inpainting (a latent node with a `mask`) is refused.
+//  - controlnet-canny: an apply node (`control_net`, `image`, `strength`) gets the image through an edge detector (a node
+//    with `low_threshold`/`high_threshold`, ComfyUI's `Canny`) and the latent is an empty one with a size.
+//  - edit: it reaches the sampler's latent without `VAEEncode`. No negative slot: behind a reference node such as
+//    `ReferenceMultiLatent` both text nodes are reachable from `positive`.
 
-export type WorkflowRole = "txt2img" | "edit" | "upscale";
+export type WorkflowRole = "txt2img" | "edit" | "upscale" | "img2img" | "controlnet-canny";
 
 export interface EditSlots {
   /** The image input; receives the name of the uploaded template. */
@@ -215,6 +233,29 @@ export interface UpscaleSlots {
   prescale: string | null;
 }
 
+export interface Img2imgSlots {
+  image: string;
+  sampler: string;
+  positive: string;
+  /** As {@link WorkflowSlots.negative}. */
+  negative: string | null;
+  seedField: "seed" | "noise_seed";
+  stepsField: "steps";
+  /** As {@link WorkflowSlots.workflowSteps}. */
+  workflowSteps: number | null;
+  /** The `denoise` set on the sampler (below 1), as a start value for a slider. */
+  workflowDenoise: number;
+}
+
+/** The txt2img slots (the size is that of the empty latent) plus the image and the apply node. */
+export interface ControlNetSlots extends WorkflowSlots {
+  image: string;
+  /** The node with `control_net`, `image` and `strength`. */
+  apply: string;
+  /** `null` when `strength` links to another node. */
+  workflowStrength: number | null;
+}
+
 export type RoleError =
   | InspectError
   | { kind: "ambiguous-image-input"; ids: string[] }
@@ -227,6 +268,8 @@ export type Classified =
   | { role: "txt2img"; slots: WorkflowSlots }
   | { role: "edit"; slots: EditSlots }
   | { role: "upscale"; slots: UpscaleSlots }
+  | { role: "img2img"; slots: Img2imgSlots }
+  | { role: "controlnet-canny"; slots: ControlNetSlots }
   | { role: null; error: RoleError };
 
 function isImageInput(n: ComfyNode): boolean {
@@ -292,15 +335,13 @@ export function classifyWorkflow(graph: unknown): Classified {
   const samplerId = must(samplers[0]);
   const sampler = must(node(samplerId));
 
-  if (ids.some((id) => refTarget(node(id)?.inputs.control_net) !== null)) {
-    return { role: null, error: { kind: "controlnet-unsupported" } };
-  }
+  if (ids.some((id) => refTarget(node(id)?.inputs.control_net) !== null)) return classifyControlNet(nodes, image);
   const latentId = refTarget(sampler.inputs.latent_image);
   const latent = latentId === null ? null : node(latentId);
   if (latentId === null || latent === null) {
     return { role: null, error: { kind: "dangling-ref", field: "latent_image", id: String(latentId ?? "") } };
   }
-  if (refTarget(latent.inputs.pixels) !== null) return { role: null, error: { kind: "img2img-unsupported" } };
+  if (refTarget(latent.inputs.pixels) !== null) return classifyImg2img(nodes, image, samplerId, latent);
   if (!upstream(nodes, latentId).has(image)) return { role: null, error: { kind: "image-not-in-latent" } };
 
   const positiveId = refTarget(sampler.inputs.positive);
@@ -308,7 +349,10 @@ export function classifyWorkflow(graph: unknown): Classified {
     return { role: null, error: { kind: "dangling-ref", field: "positive", id: String(positiveId ?? "") } };
   }
   const reach = upstream(nodes, positiveId);
-  const texts = ids.filter((id) => reach.has(id) && "text" in (node(id)?.inputs ?? {}));
+  const texts = ids.filter((id) => {
+    const n = node(id);
+    return n !== null && reach.has(id) && textFields(n).length > 0;
+  });
   if (texts.length === 0) return { role: null, error: { kind: "no-prompt-node" } };
   if (texts.length > 1) return { role: null, error: { kind: "ambiguous-prompt-node", ids: texts } };
 
@@ -327,6 +371,77 @@ export function classifyWorkflow(graph: unknown): Classified {
   };
 }
 
+function classifyImg2img(nodes: Record<string, unknown>, image: string, samplerId: string, latent: ComfyNode): Classified {
+  const sampler = nodes[samplerId] as ComfyNode;
+  const { denoise, steps } = sampler.inputs;
+  // At 1 the template is ignored; a link gives no start value; a mask means inpainting.
+  if (typeof denoise !== "number" || !(denoise >= 0 && denoise < 1) || "mask" in latent.inputs) {
+    return { role: null, error: { kind: "img2img-unsupported" } };
+  }
+  if (!upstream(nodes, must(refTarget(latent.inputs.pixels))).has(image)) {
+    return { role: null, error: { kind: "image-not-in-latent" } };
+  }
+  const side: Record<"positive" | "negative", string[]> = { positive: [], negative: [] };
+  for (const field of ["positive", "negative"] as const) {
+    const target = refTarget(sampler.inputs[field]);
+    if (target === null || !isNode(nodes[target])) {
+      return { role: null, error: { kind: "dangling-ref", field, id: String(target ?? "") } };
+    }
+    side[field] = textNodes(nodes, target, field);
+  }
+  const { positive } = side;
+  if (positive.length === 0) return { role: null, error: { kind: "no-prompt-node" } };
+  if (positive.length > 1) return { role: null, error: { kind: "ambiguous-prompt-node", ids: positive } };
+  const negative = side.negative.filter((id) => id !== positive[0]);
+  if (negative.length > 1) return { role: null, error: { kind: "ambiguous-prompt-node", ids: negative } };
+  if (!("steps" in sampler.inputs)) return { role: null, error: { kind: "no-steps-field" } };
+  return {
+    role: "img2img",
+    slots: {
+      image,
+      sampler: samplerId,
+      positive: must(positive[0]),
+      negative: negative[0] ?? null,
+      seedField: "noise_seed" in sampler.inputs ? "noise_seed" : "seed",
+      stepsField: "steps",
+      workflowSteps: typeof steps === "number" && Number.isInteger(steps) ? steps : null,
+      workflowDenoise: denoise,
+    },
+  };
+}
+
+function classifyControlNet(nodes: Record<string, unknown>, image: string): Classified {
+  const unsupported: Classified = { role: null, error: { kind: "controlnet-unsupported" } };
+  const ids = Object.keys(nodes);
+  // `SetUnionControlNetType` takes a `control_net` link too; only an apply node takes an image and a strength with it.
+  const applies = ids.filter((id) => {
+    const n = nodes[id];
+    return isNode(n) && refTarget(n.inputs.control_net) !== null && refTarget(n.inputs.image) !== null && "strength" in n.inputs;
+  });
+  if (applies.length !== 1) return unsupported;
+  const applyId = must(applies[0]);
+  const apply = nodes[applyId] as ComfyNode;
+  const hint = upstream(nodes, must(refTarget(apply.inputs.image)));
+  if (!hint.has(image)) return unsupported;
+  const canny = [...hint].some((id) => {
+    const n = nodes[id];
+    return isNode(n) && "low_threshold" in n.inputs && "high_threshold" in n.inputs;
+  });
+  if (!canny) return unsupported;
+
+  const inspected = inspectWorkflow(nodes);
+  if (!inspected.ok) return { role: null, error: inspected.error };
+  const { slots } = inspected;
+  // ControlNet on top of img2img is a third promise; an apply node the sampler does not use does nothing.
+  if ("pixels" in (nodes[slots.latent] as ComfyNode).inputs) return unsupported;
+  if (!upstream(nodes, must(refTarget((nodes[slots.sampler] as ComfyNode).inputs.positive))).has(applyId)) return unsupported;
+  const strength = apply.inputs.strength;
+  return {
+    role: "controlnet-canny",
+    slots: { ...slots, image, apply: applyId, workflowStrength: typeof strength === "number" ? strength : null },
+  };
+}
+
 /** Instruction, seed, steps and the uploaded image name in a **copy**. **Contract** as for `patchWorkflow`: `slots`
  *  comes from `classifyWorkflow` of the same graph. */
 export function patchEdit(
@@ -335,7 +450,7 @@ export function patchEdit(
   v: { prompt: string; seed: number; steps: number; imageName: string },
 ): ComfyGraph {
   const out = structuredClone(graph);
-  must(out[slots.prompt]).inputs.text = v.prompt;
+  writeText(must(out[slots.prompt]), v.prompt);
   must(out[slots.sampler]).inputs[slots.seedField] = v.seed;
   must(out[slots.sampler]).inputs[slots.stepsField] = v.steps;
   must(out[slots.image]).inputs.image = v.imageName;
@@ -355,5 +470,35 @@ export function patchUpscale(
     must(out[slots.prescale]).inputs.width = v.width;
     must(out[slots.prescale]).inputs.height = v.height;
   }
+  return out;
+}
+
+/** Prompts, seed, steps, denoise and the uploaded image name in a **copy**. The result has the size of the template.
+ *  Without `denoise` the workflow's own value stays. **Contract** as for `patchEdit`. */
+export function patchImg2img(
+  graph: ComfyGraph,
+  slots: Img2imgSlots,
+  v: { prompt: string; negativePrompt: string; seed: number; steps: number; denoise?: number; imageName: string },
+): ComfyGraph {
+  const out = structuredClone(graph);
+  writeText(must(out[slots.positive]), v.prompt);
+  if (slots.negative !== null) writeText(must(out[slots.negative]), v.negativePrompt);
+  const sampler = must(out[slots.sampler]).inputs;
+  sampler[slots.seedField] = v.seed;
+  sampler[slots.stepsField] = v.steps;
+  if (v.denoise !== undefined) sampler.denoise = v.denoise;
+  must(out[slots.image]).inputs.image = v.imageName;
+  return out;
+}
+
+/** As `patchWorkflow`, plus the uploaded sketch and, if given, the strength, in a **copy**. **Contract** as for `patchEdit`. */
+export function patchControlNet(
+  graph: ComfyGraph,
+  slots: ControlNetSlots,
+  v: PatchValues & { imageName: string; strength?: number },
+): ComfyGraph {
+  const out = patchWorkflow(graph, slots, v);
+  must(out[slots.image]).inputs.image = v.imageName;
+  if (v.strength !== undefined) must(out[slots.apply]).inputs.strength = v.strength;
   return out;
 }

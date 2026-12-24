@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/local-image-generator/core/plugin-api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/apps/local-image-generator/core/plugin-api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Provider-API v1 — der Vertrag, den dieses
 // Plugin anderen Obsidian-Plugins als `app.plugins.plugins["local-image-generator"].api`
 // anbietet. Pure Fassade ueber injizierte Abhaengigkeiten (Muster: vault-rag/src/plugin_api.ts,
@@ -9,8 +9,7 @@ import type { HardenInput } from "./params";
 import type { Crop } from "../../../kit/crop";
 import type { GenParams } from "./viewmodel";
 import type { EngineChoice } from "./settings";
-import type { WorkflowRole } from "../../../kit/comfy-workflow";
-import type { ActiveWorkflow } from "../../../kit/comfy-library";
+import type { ExtendedWorkflow } from "../../../kit/comfy-extra";
 import {
   IMAGE_GEN_PROVIDER_API_VERSION,
   type GenerateImageOptions,
@@ -18,6 +17,7 @@ import {
   type ImageGenProviderError,
   type ImageGenProviderErrorCode,
 } from "../../../kit/image-gen-provider";
+import type { ComfyTask } from "./generation";
 
 export const IMAGE_GENERATION_API_VERSION = 1;
 
@@ -192,6 +192,7 @@ export interface ApiStatus {
    *  aeltere Staende des Plugins das Feld nicht tragen (additiv, `apiVersion` bleibt 1 wie bei `recheck()` in 0.10.0). */
   presets?: readonly ImageStylePreset[];
   capabilities: {
+    /** Im comfy-Modus `false`, wenn der Erzeugen-Workflow keinen eigenen Negativ-Text-Knoten hat; ein mitgegebener Negativ-Prompt ist dann ohne Wirkung. */
     negativePrompt: boolean;
     cfg: boolean;
     maxSteps: number;
@@ -264,20 +265,20 @@ export interface ApiDeps {
   /** Der aktive ComfyUI-Workflow einer Rolle (die im Panel gewaehlte Datei, sonst die erste gueltige), oder null ohne
    *  brauchbaren — `backendCapabilities` braucht ihn im comfy-Modus. Pflicht, nicht optional (wie `builtinModel` oben):
    *  ein optionales Feld waere wieder ein stiller Default. */
-  comfyWorkflow(role: WorkflowRole): ActiveWorkflow | null;
+  comfyWorkflow(role: ComfyTask): ExtendedWorkflow | null;
   /** Netzfreie Bereitschaft. `main.ts` leitet sie aus state.engine/state.server ab —
    *  status() macht selbst KEINEN Netzaufruf.
    *  Als Union, nicht als flaches Objekt: `{ ready: false }` OHNE Grund waere ein Zustand,
    *  ueber den status() und generate() verschieden urteilen muessten — der Typ macht ihn
    *  gar nicht erst konstruierbar. */
-  readiness(role?: WorkflowRole): { ready: true } | { ready: false; reason: ApiFailure };
+  readiness(role?: ComfyTask): { ready: true } | { ready: false; reason: ApiFailure };
   /** EIN Netzaufruf, der den Serverzustand neu ermittelt. Wirft nicht — ein nicht
    *  erreichbarer Server ist ein Ergebnis, keine Ausnahme; `recheck()` liest den neuen
    *  Stand danach ueber `readiness()`, nicht aus dem Rueckgabewert. */
   recheckServer(): Promise<void>;
   isBusy(): boolean;
   /** `task` waehlt die Haertung der ComfyUI-Aufgabe (Default Erzeugen). */
-  harden(input: HardenInput, task?: "txt2img" | "edit" | "upscale"): GenParams;
+  harden(input: HardenInput, task?: "txt2img" | "edit" | "upscale" | "img2img"): GenParams;
   /** Rechnet. Wirft nicht — Fehlschlaege kommen als message zurueck, damit der Vertrag
    *  erwartbare Zustaende als Werte fuehrt statt als Ausnahmen. */
   run(
@@ -290,7 +291,7 @@ export interface ApiDeps {
      *  ein Abbruch dort bewirkt, haengt am Modus (s. `ApiRequest.signal`). */
     signal?: AbortSignal,
     /** ComfyUI-Aufgabe, wenn es kein Erzeugen ist — der Wirt rechnet dann mit dem gewaehlten Workflow der Rolle. */
-    job?: "edit" | "upscale",
+    job?: "edit" | "upscale" | "img2img",
   ): Promise<{ ok: true; base64: string; width?: number; height?: number } | { ok: false; message: string }>;
   save(image: ApiImage | ApiUpscaleImage, createNote: boolean): Promise<ApiSaveResult>;
   /** Voreinstellung des Nutzers (settings.createMode === "note"). */
@@ -367,7 +368,8 @@ export function createImageGenerationApi(deps: ApiDeps): ImageGenerationApi {
           cfg: caps.cfg,
           maxSteps: caps.maxSteps,
           fixedSize: caps.fixedSize,
-          initImage: caps.initImage,
+          // comfy: eine Vorlage nimmt `generate` an, sobald es einen img2img-Workflow gibt (sonst faellt sie still weg).
+          initImage: caps.initImage || supports("img2img") !== null,
           sizes: caps.sizes,
           edit: comfy && deps.comfyWorkflow("edit") !== null,
           upscale: comfy && deps.comfyWorkflow("upscale") !== null,
@@ -380,12 +382,12 @@ export function createImageGenerationApi(deps: ApiDeps): ImageGenerationApi {
    *  „kein Erzeugen-Workflow“ ODER „kein Endpunkt“; ist der Erzeugen-Workflow da, bleibt nur der Endpunkt. */
   // Bereitschaft JE ROLLE: ohne Erzeugen-Workflow ist Erzeugen nicht eingerichtet, Bearbeiten oder Hochskalieren mit
   // eigenem Workflow aber sehr wohl — und dann zaehlt wieder der Server (ein toter Server ist `unreachable`, kein `failed`).
-  const readyFor = (role: "edit" | "upscale"): ApiFailure | null => {
+  const readyFor = (role: "edit" | "upscale" | "img2img"): ApiFailure | null => {
     if (deps.isBusy()) return "busy";
     const r = deps.readiness(role);
     return r.ready ? null : r.reason;
   };
-  const supports = (role: "edit" | "upscale"): string | null =>
+  const supports = (role: "edit" | "upscale" | "img2img"): string | null =>
     deps.getMode() === "comfy" ? (deps.comfyWorkflow(role)?.file ?? null) : null;
 
   const editImage = async (req: ApiRequest, abgebrochen: () => boolean): Promise<ApiResult> => {
@@ -461,7 +463,9 @@ export function createImageGenerationApi(deps: ApiDeps): ImageGenerationApi {
       if (abgebrochen()) return { ok: false, reason: "aborted" };
       if (req.task === "edit") return editImage(req, abgebrochen);
       if (deps.isBusy()) return { ok: false, reason: "busy" };
-      const r = deps.readiness();
+      // Vorlage im comfy-Modus: der img2img-Workflow rechnet, und dann zaehlt seine Bereitschaft statt der des Erzeugens.
+      const redraw = typeof req.initImage === "string" && req.initImage !== "" ? supports("img2img") : null;
+      const r = deps.readiness(redraw !== null ? "img2img" : "txt2img");
       if (!r.ready) return { ok: false, reason: r.reason };
       // NIE `deps.harden(req)`: `ApiRequest.initImage` ist BASE64, `HardenInput.initImage`
       // ist `{ ref }` — der bequeme Spread legte megabytegrosse Bilddaten ins Pfad-Feld und
@@ -472,12 +476,14 @@ export function createImageGenerationApi(deps: ApiDeps): ImageGenerationApi {
         ...req,
         initImage: req.initImage !== undefined ? { ref: null } : undefined,
         initCrop: req.initCrop,
-      });
+      }, redraw !== null ? "img2img" : "txt2img");
       // Im comfy-Modus gehoert der Workflow zum Rezept, wie im Panel: die Notiz nach `save()` nennt ihn, und ein Konsument
       // sieht, womit gerechnet wurde (die Auswahl im Panel kann sich zwischen zwei Aufrufen aendern).
-      const workflow = deps.getMode() === "comfy" ? deps.comfyWorkflow("txt2img")?.file : undefined;
+      const workflow = redraw ?? (deps.getMode() === "comfy" ? deps.comfyWorkflow("txt2img")?.file : undefined);
       const params: GenParams = workflow !== undefined ? { ...hardened, workflow } : hardened;
-      const out = await deps.run(params, req.onProgress, req.initImage ?? null, req.signal);
+      const out = redraw !== null
+        ? await deps.run(params, req.onProgress, req.initImage, req.signal, "img2img")
+        : await deps.run(params, req.onProgress, req.initImage ?? null, req.signal);
       if (!out.ok) {
         // Reihenfolge ist die Aussage: ein Fehlschlag WAEHREND eines abgebrochenen Laufs ist
         // ein Abbruch, kein Defekt — sonst kaeme beim Konsumenten die rohe Backend-Meldung

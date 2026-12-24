@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/local-image-generator/core/history.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/apps/local-image-generator/core/history.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Prompt-Historie — pure. MRU: neueste zuerst. Dedup nach vollem Rezept (prompt+seed+steps),
 // damit Variationen (gleicher Prompt, anderer Seed) erhalten bleiben, aber echte 1:1-
 // Wiederholungen kollabieren. Das Limit ist bewusst eine Konstante (YAGNI, kein Regler).
@@ -22,6 +22,14 @@ function recipeKey(e: HistoryEntry): string {
     e.height,
     e.negativePrompt.trim(),
     e.cfg,
+    // Aufgabe und zusätzliche Referenzen: derselbe Prompt mit anderen Bildern ist ein anderes Rezept.
+    e.task ?? "",
+    e.references ?? [],
+    // Vorlage, Ausschnitt, Stärke und Workflow ebenso: sonst verdrängt ein Lauf den vorigen aus dem Verlauf.
+    e.initImage,
+    e.initCrop,
+    e.denoising,
+    e.workflow ?? "",
   ]);
 }
 
@@ -55,20 +63,8 @@ export function groupByPrompt(list: readonly HistoryEntry[]): { prompt: string; 
 /** Entfernt genau den passenden Eintrag über Wert-Gleichheit (nicht Index — Index-Falle
  *  aus REGISTRY Z.84: eine parallele Mutation verschiebt Indizes). */
 export function deleteEntry(list: readonly HistoryEntry[], entry: HistoryEntry): HistoryEntry[] {
-  return list.filter(
-    (e) =>
-      !(
-        e.prompt === entry.prompt &&
-        e.seed === entry.seed &&
-        e.steps === entry.steps &&
-        e.model === entry.model &&
-        e.width === entry.width &&
-        e.height === entry.height &&
-        e.negativePrompt === entry.negativePrompt &&
-        e.cfg === entry.cfg &&
-        e.created === entry.created
-      ),
-  );
+  const key = recipeKey(entry);
+  return list.filter((e) => !(e.created === entry.created && recipeKey(e) === key));
 }
 
 /** Länge des einzeiligen Labels in der Historie-Anzeige (Zeichen). Gekürzt wird mit `chatTitle` aus code-kit, Rückfall bei leerem Prompt ist `""`. */

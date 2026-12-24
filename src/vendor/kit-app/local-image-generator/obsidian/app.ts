@@ -1,8 +1,8 @@
-// vendored from obsidian-kit@0.161.1, src/apps/local-image-generator/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/apps/local-image-generator/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Verdrahtung des Local Image Generators: EIN registerView, Command + Ribbon, Host-Implementierung fuer die
 // View. Aus local-image-generator@0.25.0 `src/main.ts` gehoben (Welle 42); die Plugin-Klasse ist hier ein Ablauf-Objekt, das
 // das Plugin bekommt. Thin Client — keine In-Process-Engine mehr: generate() spricht je Modus mit einem Backend.
-import { arrayBufferToBase64, MarkdownView, normalizePath, Notice, TFile, type App, type Menu, type Plugin, type PluginManifest } from "obsidian";
+import { arrayBufferToBase64, normalizePath, Notice, TFile, type App, type Menu, type Plugin, type PluginManifest } from "obsidian";
 import { imageFilenameFor, noteFilenameFor } from "../core/filename";
 import { deleteEntry, pushHistory } from "../core/history";
 import { buildImageNote } from "../core/note";
@@ -20,10 +20,13 @@ import {
   type BuiltinModelId,
 } from "../core/model-manifest";
 import { DEFAULT_SETTINGS, migrateSettings, SETTINGS_SCHEMA, type EngineChoice, type LigSettings } from "../core/settings";
-import { activeEntry, libraryFrom, type ActiveWorkflow, type LibraryState } from "../../../kit/comfy-library";
-import type { WorkflowRole } from "../../../kit/comfy-workflow";
-import { ComfyClient, type ComfyProgress } from "../../../kit/comfy-client";
+import { libraryFrom, type ActiveWorkflow, type LibraryState } from "../../../kit/comfy-library";
+import { ComfyClient, MAX_TEMPLATE_EDGE, type ComfyProgress, type ComfySystemStats } from "../../../kit/comfy-client";
 import type { ComfyTask } from "../core/generation";
+import { runExtra, type ExtraWorkflow, type ExtendedWorkflow } from "../../../kit/comfy-extra";
+import { taskActive } from "../core/comfy-tasks";
+import { paintMask } from "./mask-paint";
+import { readPngSize } from "../../../kit/png-size";
 import { hardenParams, type HardenContext } from "../core/params";
 import {
   createImageGenerationApi,
@@ -39,6 +42,8 @@ import {
 import { parseOptionsModel, ProgressPoller, A1111Client, statusUrlFor, type ImageBackend } from "../core/txt2img";
 import { resolveImageEndpoint, type EndpointRole } from "../core/resolve-endpoint";
 import { findEndpointManager } from "../../../kit-obsidian/endpoint-source";
+import { managerErrorText, resolveLlmConnectionStrings } from "../../../kit-obsidian/llm-connection-strings";
+import { getLang } from "../../../kit/i18n";
 import { formatBytes, partialDownloadLabel, type EngineState, type GenParams, type PanelState, type ServerState } from "../core/viewmodel";
 import { confirmAction } from "../../../kit-obsidian/confirm";
 import { cliState, imageCliActions } from "./cli";
@@ -59,7 +64,7 @@ import { CropModal } from "../../../kit-obsidian/crop-modal";
 import type { Crop } from "../../../kit/crop";
 import type { EndpointSourceResult } from "../../../kit/endpoint-source";
 import { sketchToInitFile } from "./sketch-init";
-import { base64ToBytes, dataUrlToBytes } from "../../../kit/data-url";
+import { base64ToBytes, binaryToDataUrl, dataUrlToBytes } from "../../../kit/data-url";
 import { LigSettingTab } from "./settings-tab";
 import { pickNote } from "../../../kit-obsidian/pick-note";
 import { GeneratorView, VIEW_TYPE, type PanelRecipe, type ViewHost } from "./view";
@@ -70,15 +75,17 @@ import { errorMessage } from "../../../kit/error-message";
 import { sumBytes } from "../../../kit/asset-bytes";
 import { withTimeout } from "../../../kit/timeout";
 import { firstFreeName } from "../../../kit/filename-policy";
-import { splitFileName } from "../../../kit/rel-path";
+import { baseName, splitFileName } from "../../../kit/rel-path";
 import { vaultDirname } from "../../../kit/vault-path";
 import { createNote } from "../../../kit-obsidian/create-note";
 import { pathReserved, reservePath } from "../../../kit-obsidian/path-reservation";
 import { ensureVaultFolder } from "../../../kit-obsidian/vault-folder";
 import { openNote } from "../../../kit-obsidian/open-note";
-import { openSidebarView } from "../../../kit-obsidian/sidebar-view";
+import { addOpenSidebarCommand, openSidebarView } from "../../../kit-obsidian/sidebar-view";
 import { openPluginSettings } from "../../../kit-obsidian/plugin-settings";
 import { watchFolder } from "../../../kit-obsidian/watch-folder";
+import { mainMarkdownView } from "../../../kit-obsidian/main-markdown-view";
+import { fenceRefusal, insertAtCursor, INSERT_STRINGS_DE, INSERT_STRINGS_EN } from "../../../kit-obsidian/insert-at-cursor";
 
 /** Fristen der Serveranfragen: große Bilder auf langsamen Servern dauern Minuten (die Frist ist nur die Notbremse), die Erreichbarkeitsprobe 3 s. */
 const RENDER_TIMEOUT_MS = 30 * 60_000;
@@ -101,11 +108,18 @@ function genParamsOfApi(p: ApiParams | ApiUpscaleParams): GenParams {
 }
 
 /** Ein ComfyUI-Lauf, der kein Erzeugen ist: welche Aufgabe mit welchem Workflow. */
-type ComfyJob = { task: "edit" | "upscale"; workflow: ActiveWorkflow };
+type ComfyJob =
+  | { task: "edit" | "upscale" | "img2img" | "controlnet-canny"; workflow: ActiveWorkflow }
+  /** `mask` und `refs` sind PNG bzw. Bilddaten in Base64 ohne `data:`-Praefix. */
+  | { task: "inpaint" | "references"; workflow: ExtraWorkflow; mask: string | null; refs: string[] };
 
 /** Was als Vorlage taugt (Dateiauswahl und Kontextmenue). Bewusst knapp: die Datei wird unveraendert weitergereicht — kein
  *  Skalieren, kein Zuschneiden. */
 const IMAGE_SOURCE_EXTENSIONS = ["png", "jpg", "jpeg", "webp"];
+
+const MENU_ICONS: Record<Exclude<ComfyTask, "txt2img">, string> = {
+  edit: "image-plus", img2img: "shuffle", "controlnet-canny": "pen-tool", inpaint: "brush", references: "images", upscale: "maximize-2",
+};
 
 /** Die ganze Vorlage als Ausschnitt — damit `cropImageToBase64` sie ohne gewaehlten Ausschnitt nur nach PNG umkodiert. */
 const FULL_CROP: Crop = { x: 0, y: 0, w: 1, h: 1 };
@@ -142,6 +156,8 @@ export class LocalImageGeneratorApp {
   state: Omit<PanelState, "mode" | "builtinModel" | "showModelPicker" | "playgroundShortcutName" | "comfySelection"> = {
     initImage: null,
     initCrop: null,
+    mask: null,
+    extraRefs: [],
     denoising: null,
     missingBytes: null,
     downloadedModels: [],
@@ -149,6 +165,7 @@ export class LocalImageGeneratorApp {
     server: { kind: "checking" }, // in onload nach settings-load auf "unconfigured"/"checking" gesetzt
     comfyLibrary: { kind: "unconfigured" },
     comfyTask: "txt2img",
+    comfyMemory: null,
     run: { kind: "idle" },
     image: null,
     editorActive: false,
@@ -163,6 +180,8 @@ export class LocalImageGeneratorApp {
 
   /** Entprellung des Ordner-Watchers (comfy-Modus). */
   private libraryLoadSeq = 0;
+  /** Zählt jede Änderung der Referenzen, damit ein langsames Zurückladen keine spätere Wahl überschreibt. */
+  private referenceSeq = 0;
 
   constructor(private readonly plugin: Plugin) {}
 
@@ -231,7 +250,7 @@ export class LocalImageGeneratorApp {
           return await this.runGeneration(params, initImageData ?? null, onProgress, {
             external: true,
             signal,
-            ...(job !== undefined && workflow !== null ? { comfyJob: { task: job, workflow } } : {}),
+            ...(job !== undefined && workflow !== null ? { comfyJob: { task: job, workflow: workflow as ActiveWorkflow } } : {}),
           });
         } finally {
           this.apiRunning = false;
@@ -257,7 +276,7 @@ export class LocalImageGeneratorApp {
 
     const host: ViewHost = {
       getPanelState: () => {
-        this.state.editorActive = this.app.workspace.getActiveViewOfType(MarkdownView)?.editor !== undefined;
+        this.state.editorActive = mainMarkdownView(this.app)?.editor != null;
         // Die einzige Stelle, an der `mode`/`builtinModel`/`showModelPicker` entstehen —
         // abgeleitet, nicht gespiegelt.
         return {
@@ -299,6 +318,22 @@ export class LocalImageGeneratorApp {
       clearInitImage: () => {
         this.state.initImage = null;
         this.state.initCrop = null;
+        this.state.mask = null;
+        this.refreshViews();
+      },
+      paintMask: () => void this.paintMask(),
+      clearMask: () => {
+        this.state.mask = null;
+        this.refreshViews();
+      },
+      pickReference: (index) => {
+        void pickNote(this.app, { extensions: IMAGE_SOURCE_EXTENSIONS, strings: { placeholder: t("picker.title") } }).then((f) => {
+          if (f !== null) void this.setReference(index, f);
+        });
+      },
+      removeReference: (index) => {
+        this.referenceSeq++;
+        this.state.extraRefs = this.state.extraRefs.filter((_, i) => i !== index);
         this.refreshViews();
       },
       pickInitCrop: () => {
@@ -318,6 +353,8 @@ export class LocalImageGeneratorApp {
           },
           onChoose: (crop) => {
             this.state.initCrop = crop;
+            // Die Maske passt nur zu dem Ausschnitt, ueber dem sie gemalt wurde.
+            this.state.mask = null;
             this.refreshViews();
           },
         }).open();
@@ -338,7 +375,7 @@ export class LocalImageGeneratorApp {
         // Ein Bearbeiten-Eintrag stellt Aufgabe und Workflow mit her; fehlt der Workflow, faellt die Auswahl auf den
         // ersten gueltigen der Rolle zurueck und die Statuszeile sagt, wenn es keinen gibt.
         if (this.settings.engine === "comfy") {
-          const role: WorkflowRole = entry.task ?? "txt2img";
+          const role: ComfyTask = entry.task ?? "txt2img";
           this.state.comfyTask = role;
           if (entry.workflow !== undefined) void this.selectComfyWorkflow(role, entry.workflow);
         }
@@ -347,7 +384,10 @@ export class LocalImageGeneratorApp {
         else {
           this.state.initImage = null;
           this.state.initCrop = null;
+          this.state.mask = null;
         }
+        // Eine gemalte Maske wird nicht gespeichert: sie ist nach dem Zurueckladen neu zu malen.
+        void this.restoreReferences(entry.references ?? []);
         // Rezept direkt in die DOM-Felder des Generate-Panels füllen und dorthin wechseln —
         // ohne neuen globalen Zustand (die Panels halten ihre eigenen Felder).
         for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
@@ -387,12 +427,14 @@ export class LocalImageGeneratorApp {
 
     this.plugin.registerView(VIEW_TYPE, (leaf) => new GeneratorView(leaf, host));
     this.plugin.addRibbonIcon("image-plus", t("view.title"), () => void this.activateView());
-    this.plugin.addCommand({ id: "open", name: t("cmd.open"), callback: () => void this.activateView() });
+    addOpenSidebarCommand(this.plugin, { id: "open", lang: getLang(), open: () => void this.activateView() });
     // Die Befehle am Obsidian-CLI (`local-image-generator:status` und die Aktionen aus `obsidian/cli.ts`; schreibend ist allein
     // `history-clear`, und das nur am eigenen Zustand);
     // ohne die API in der App geschieht nichts.
     registerCliActions(this.plugin, imageCliActions(this), { state: () => cliState(this) });
     // Rechtsklick auf eine Bilddatei (Dateiliste, Reiter, Bild-Einbettung): ComfyUI-Aufgaben mit dieser Datei als Vorlage.
+    // „Einfügen“ hängt an der offenen Notiz: beim Wechsel neu zeichnen, sonst bleibt der Knopf im alten Zustand.
+    this.plugin.registerEvent(this.app.workspace.on("active-leaf-change", () => this.refreshViews()));
     this.plugin.registerEvent(this.app.workspace.on("file-menu", (menu, file) => {
       if (file instanceof TFile) this.addImageMenuItems(menu, file);
     }));
@@ -472,7 +514,7 @@ export class LocalImageGeneratorApp {
 
   /** Netzfreie Bereitschaft fuer status(). Spiegelt den zuletzt ermittelten Zustand —
    *  ein Netzaufruf gehoert hier nicht hin (der Vertrag sagt das zu). */
-  private apiReadiness(role: WorkflowRole = "txt2img"): { ready: true } | { ready: false; reason: ApiFailure } {
+  private apiReadiness(role: ComfyTask = "txt2img"): { ready: true } | { ready: false; reason: ApiFailure } {
     if (this.settings.engine === "builtin") {
       const e = this.state.engine;
       if (e.kind === "ready") return { ready: true };
@@ -551,9 +593,74 @@ export class LocalImageGeneratorApp {
       // Ein Ausschnitt gehoert zu GENAU dieser Vorlage: eine neue Wahl setzt ihn zurueck,
       // nur ein wiederhergestelltes Rezept bringt ihn mit.
       this.state.initCrop = crop;
+      this.state.mask = null;
       this.refreshViews();
     } catch (e) {
       new Notice(t("notice.saveFailed", errorMessage(e)));
+    }
+  }
+
+  private async readImage(file: TFile): Promise<{ path: string; dataUrl: string }> {
+    const bytes = await this.app.vault.readBinary(file);
+    const ext = file.extension.toLowerCase();
+    const mime = ext === "jpg" ? "image/jpeg" : `image/${ext}`;
+    return { path: file.path, dataUrl: `data:${mime};base64,${arrayBufferToBase64(bytes)}` };
+  }
+
+  /** Ein zusaetzliches Referenzbild an Platz `index` setzen (hinter dem letzten: anhaengen). */
+  private async setReference(index: number, file: TFile): Promise<void> {
+    try {
+      this.referenceSeq++;
+      const image = await this.readImage(file);
+      const refs = [...this.state.extraRefs];
+      refs[Math.min(index, refs.length)] = image;
+      this.state.extraRefs = refs;
+      this.refreshViews();
+    } catch (e) {
+      new Notice(t("notice.saveFailed", errorMessage(e)));
+    }
+  }
+
+  /** Referenzen eines Verlauf-Eintrags wieder laden. Fehlt eine Datei, endet die Liste davor: die Plaetze danach bleiben
+   *  leer, statt ein anderes Bild an die Stelle eines verschwundenen zu ruecken. */
+  private async restoreReferences(paths: readonly string[]): Promise<void> {
+    const seq = ++this.referenceSeq;
+    const refs: { path: string; dataUrl: string }[] = [];
+    for (const path of paths) {
+      const file = this.app.vault.getFileByPath(path);
+      if (file === null) break;
+      try {
+        refs.push(await this.readImage(file));
+      } catch (e) {
+        new Notice(t("notice.saveFailed", errorMessage(e)));
+        break;
+      }
+    }
+    if (this.unloaded || seq !== this.referenceSeq) return;
+    this.state.extraRefs = refs;
+    this.refreshViews();
+  }
+
+  /** „Maske malen…“: ueber der Vorlage, so wie sie an den Server geht (samt Ausschnitt). */
+  private async paintMask(): Promise<void> {
+    const init = this.state.initImage;
+    const crop = this.state.initCrop;
+    if (init === null || this.isBusy()) return;
+    try {
+      const template = base64ToBytes(await cropImageToBase64(base64OfDataUrl(init.dataUrl), crop ?? FULL_CROP));
+      const size = readPngSize(template);
+      if (size === null) return;
+      if (Math.max(size.width, size.height) > MAX_TEMPLATE_EDGE) {
+        new Notice(t("notice.maskTooLarge", size.width, size.height, MAX_TEMPLATE_EDGE));
+        return;
+      }
+      const mask = await paintMask(this.app, { caller: this.manifest.id, template, ...size });
+      // Vorlage oder Ausschnitt inzwischen gewechselt: die Maske gehoert nicht mehr dazu.
+      if (mask === null || this.unloaded || this.state.initImage !== init || this.state.initCrop !== crop) return;
+      this.state.mask = { dataUrl: binaryToDataUrl(mask, "png") };
+      this.refreshViews();
+    } catch (e) {
+      new Notice(t("notice.maskFailed", errorMessage(e)));
     }
   }
 
@@ -759,7 +866,7 @@ export class LocalImageGeneratorApp {
         this.settings.assetBaseUrl,
         (p) => {
           if (this.unloaded) return;
-          const file = p.fileName.split("/").pop() ?? p.fileName;
+          const file = baseName(p.fileName);
           this.setEngineState(
             p.phase === "verifying"
               ? { kind: "verifying", file }
@@ -892,7 +999,7 @@ export class LocalImageGeneratorApp {
    *  das geteilte lokale Feld — dieselbe Regel wie bei yijing-oracle/lingotuner: eine
    *  Fehlermeldung soll auf die Manager-Einstellungen zeigen, nicht auf die dann
    *  irrelevante lokale Liste. */
-  private async resolveEndpointFor(role: EndpointRole): Promise<{ url: string | null }> {
+  private async resolveEndpointFor(role: EndpointRole): Promise<{ url: string | null; why?: string }> {
     const manager = findEndpointManager(this.app);
     if (!manager) return { url: this.settings.endpoint.trim() || null };
     const choice = role === "comfy" ? this.settings.comfyEndpointChoice : this.settings.serverEndpointChoice;
@@ -906,7 +1013,9 @@ export class LocalImageGeneratorApp {
     };
     const r = await resolveImageEndpoint(role, choice, this.settings.endpoint, manager, ping);
     this.resolutions[role] = r;
-    return { url: r.config?.url ?? null };
+    // `strictChoice`: fällt der gewählte Endpunkt aus, nennt die Meldung den Grund des Managers statt „nicht erreichbar“.
+    const why = r.config === null && r.reason !== undefined && r.reason !== "no-endpoint" ? managerErrorText(resolveLlmConnectionStrings({ lang: getLang() }), r.reason) : undefined;
+    return { url: r.config?.url ?? null, ...(why !== undefined ? { why } : {}) };
   }
 
   /** Die letzte Auflösung über den Manager je Rolle (`null` vor der ersten und ohne Manager) — für das Warnzeichen der Einstellungsseite. */
@@ -964,6 +1073,9 @@ export class LocalImageGeneratorApp {
       if (this.unloaded) return this.state.server;
       this.state.server = { kind: "unreachable" };
     }
+    // Nur anzeigen, nicht warten: die Antwort auf den Verbindungstest steht schon fest.
+    if (this.settings.engine === "comfy" && this.state.server.kind === "ok") void this.refreshComfyMemory(ep);
+    else this.state.comfyMemory = null;
     this.refreshViews();
     return this.state.server;
   }
@@ -974,12 +1086,12 @@ export class LocalImageGeneratorApp {
   }
 
   /** Der Workflow, mit dem eine Rolle rechnet: die gewaehlte Datei, sonst die erste gueltige, sonst null. */
-  comfyWorkflow(role: WorkflowRole): ActiveWorkflow | null {
-    return activeEntry(this.state.comfyLibrary, role, this.settings.comfyWorkflowSelection[role]);
+  comfyWorkflow(role: ComfyTask): ExtendedWorkflow | null {
+    return taskActive(this.state.comfyLibrary, role, this.settings.comfyWorkflowSelection[role]);
   }
 
   /** Auswahl einer Rolle speichern (Panel-Dropdown, Zurueckladen eines Rezepts). */
-  async selectComfyWorkflow(role: WorkflowRole, file: string): Promise<void> {
+  async selectComfyWorkflow(role: ComfyTask, file: string): Promise<void> {
     this.settings.comfyWorkflowSelection = { ...this.settings.comfyWorkflowSelection, [role]: file };
     this.refreshViews();
     await this.saveSettings();
@@ -1016,7 +1128,8 @@ export class LocalImageGeneratorApp {
     }
     if (this.unloaded) return this.state.comfyLibrary; // keine spaeten State-Mutationen
     if (seq !== this.libraryLoadSeq) return this.state.comfyLibrary; // ueberholt von einer neueren Ladung
-    this.state.comfyLibrary = libraryFrom(configured ? folder : "", files);
+    const library = libraryFrom(configured ? folder : "", files);
+    this.state.comfyLibrary = library;
     this.refreshViews();
     return this.state.comfyLibrary;
   }
@@ -1032,20 +1145,20 @@ export class LocalImageGeneratorApp {
    *  Rolle im Ordner. */
   private addImageMenuItems(menu: Menu, file: TFile): void {
     if (this.settings.engine !== "comfy" || !IMAGE_SOURCE_EXTENSIONS.includes(file.extension.toLowerCase())) return;
-    for (const role of ["edit", "upscale"] as const) {
+    for (const role of ["edit", "img2img", "controlnet-canny", "inpaint", "references", "upscale"] as const) {
       if (this.comfyWorkflow(role) === null) continue;
       menu.addItem((item) =>
         item
           .setSection("action") // bei der Einbettung sonst hinter „Delete image“ (gemessen 2026-12-02, Obsidian 1.15.1)
-          .setTitle(t(role === "edit" ? "menu.edit" : "menu.upscale"))
-          .setIcon(role === "edit" ? "image-plus" : "maximize-2")
+          .setTitle(t(`menu.${role}`))
+          .setIcon(MENU_ICONS[role])
           .onClick(() => void this.openForImage(role, file)),
       );
     }
   }
 
   /** Panel oeffnen, auf „Erzeugen“ stellen, die Aufgabe waehlen und die Datei als Vorlage setzen. Gerechnet wird erst auf Klick. */
-  private async openForImage(task: "edit" | "upscale", file: TFile): Promise<void> {
+  private async openForImage(task: Exclude<ComfyTask, "txt2img">, file: TFile): Promise<void> {
     this.state.comfyTask = task;
     await this.activateView();
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
@@ -1088,9 +1201,10 @@ export class LocalImageGeneratorApp {
     // zu machen. Ohne Manager ist das exakt `settings.endpoint`, wie vor der Aenderung.
     // playground hat KEINEN Endpunkt — `resolveEndpointFor` wuerde hier ins Leere fragen
     // (kein `EndpointRole` fuer die Bruecke), deshalb derselbe Ausschluss wie bei builtin.
-    const endpointUrl = builtin || playground ? null : (await this.resolveEndpointFor(this.endpointRole())).url;
+    const endpoint = builtin || playground ? null : await this.resolveEndpointFor(this.endpointRole());
+    const endpointUrl = endpoint?.url ?? null;
     if (!builtin && !playground && endpointUrl === null) {
-      return { ok: false, message: t("notice.serverFail") };
+      return { ok: false, message: endpoint?.why ?? t("notice.serverFail") };
     }
     // Non-null bewiesen durch die Rueckkehr oben: `!builtin && !playground && endpointUrl
     // === null` ist ausgeschlossen, TypeScript kann diese Korrelation zwischen zwei
@@ -1202,12 +1316,25 @@ export class LocalImageGeneratorApp {
         // Bearbeiten und Hochskalieren: die Vorlage geht als PNG hoch (Ausschnitt oder ganzes Bild — `cropImageToBase64`
         // kodiert ueber Canvas immer PNG, auch aus einer JPEG- oder WebP-Vorlage), die Groesse kommt aus dem Ergebnis.
         if (initImageData === null) throw new Error("comfy: no init image");
-        const pngB64 = await cropImageToBase64(initImageData, params.initCrop ?? FULL_CROP);
+        // Die Skizze fuer ControlNet geht in der Groesse des Ergebnisses hoch: sonst streckte der Server sie auf das Latent.
+        const pngB64 = job.task === "controlnet-canny"
+          ? await fitImageToBase64(initImageData, params.initCrop, params.width, params.height)
+          : await cropImageToBase64(initImageData, params.initCrop ?? FULL_CROP);
         const imagePng = base64ToBytes(pngB64);
-        const r = job.task === "edit"
-          ? await backend.runEdit(job.workflow, { imagePng, prompt: params.prompt, seed: params.seed, steps: params.steps, signal: opts?.signal })
-          : await backend.runUpscale(job.workflow, { imagePng, signal: opts?.signal });
-        out = r;
+        const run = { prompt: params.prompt, seed: params.seed, steps: params.steps, signal: opts?.signal };
+        if (job.task === "inpaint" || job.task === "references") {
+          const refs: Uint8Array[] = [];
+          for (const b64 of job.refs) refs.push(base64ToBytes(await cropImageToBase64(b64, FULL_CROP)));
+          out = await runExtra(backend, job.workflow, {
+            ...run, images: [imagePng, ...refs], mask: job.mask === null ? null : base64ToBytes(job.mask), negativePrompt: params.negativePrompt,
+          });
+        } else if (job.task === "edit") out = await backend.runEdit(job.workflow, { imagePng, ...run });
+        else if (job.task === "img2img") {
+          out = await backend.runImg2img(job.workflow, { imagePng, ...run, negativePrompt: params.negativePrompt, denoise: params.denoising ?? undefined });
+        } else if (job.task === "controlnet-canny") {
+          out = await backend.runControlNet(job.workflow, { imagePng, ...run, negativePrompt: params.negativePrompt, width: params.width, height: params.height });
+        }
+        else out = await backend.runUpscale(job.workflow as ActiveWorkflow, { imagePng, signal: opts?.signal });
       } else {
         out = { base64: await backend.generate({ ...params, initImageData: sentInit, signal: opts?.signal }) };
       }
@@ -1252,8 +1379,36 @@ export class LocalImageGeneratorApp {
       // ein fremdes onProgress fest (bei einem API-Lauf), die niemand mehr braucht. Der naechste
       // Lauf ueberschreibt onPhase ohnehin selbst; das hier schliesst nur die Luecke dazwischen.
       if (builtin && this.localEngine) this.localEngine.onPhase = undefined;
+      // Auch nach einem Fehlschlag: die Modelle liegen dann trotzdem im Speicher. Wartet nicht auf das Ergebnis.
+      if (engine === "comfy" && !this.unloaded && endpointUrl !== null) void this.afterComfyRun(endpointUrl);
       if (!this.unloaded) this.refreshViews();
     }
+  }
+
+  /** Nach einem ComfyUI-Lauf: auf Wunsch entladen, dann den Speicher neu lesen. Scheitert still — das Bild ist da. */
+  private async afterComfyRun(url: string): Promise<void> {
+    if (this.settings.comfyFreeAfterRun) {
+      try {
+        await new ComfyClient(url, "", obsidianComfyTransport(), { timeoutMs: PROBE_TIMEOUT_MS }).free();
+        // `/free` setzt nur eine Marke, die ComfyUIs Warteschlange gleich danach abarbeitet.
+        await new Promise<void>((resolve) => { window.setTimeout(resolve, 1000); });
+      } catch (e) {
+        console.warn("local-image-generator: ComfyUI /free failed", e);
+      }
+    }
+    if (!this.unloaded) await this.refreshComfyMemory(url);
+  }
+
+  private async refreshComfyMemory(url: string): Promise<void> {
+    let memory: ComfySystemStats | null = null;
+    try {
+      memory = await new ComfyClient(url, "", obsidianComfyTransport(), { timeoutMs: PROBE_TIMEOUT_MS }).systemStats();
+    } catch {
+      memory = null;
+    }
+    if (this.unloaded) return;
+    this.state.comfyMemory = memory;
+    this.refreshViews();
   }
 
   private async generate(r: PanelRecipe): Promise<void> {
@@ -1277,6 +1432,11 @@ export class LocalImageGeneratorApp {
     const workflow = comfy ? this.comfyWorkflow(task) : null;
     // Bearbeiten und Hochskalieren verlangen eine Vorlage; das ViewModel sperrt den Knopf, das hier ist die Defensive.
     if (task !== "txt2img" && this.state.initImage === null) return;
+    const mask = this.state.mask;
+    if (task === "inpaint" && mask === null) return;
+    const need = workflow !== null && workflow.role === "references" ? workflow.slots.images.length - 1 : 0;
+    const refs = this.state.extraRefs.slice(0, need);
+    if (refs.length < need) return;
     // Rezept-Ehrlichkeit: die eingebaute Engine kennt weder Negativ-Prompt noch CFG
     // noch andere Größen — die Notiz trägt genau das, was gerechnet wurde. hardenParams
     // neutralisiert das still statt es abzulehnen (Keine-Attrappen-Linie).
@@ -1300,12 +1460,18 @@ export class LocalImageGeneratorApp {
     // Workflow und Aufgabe gehoeren zum Rezept (Notiz, Verlauf, Rezept-Vergleich).
     if (workflow !== null) params.workflow = workflow.file;
     if (task !== "txt2img") params.task = task;
+    if (task === "references") params.references = refs.map((r) => r.path);
     // AUFTRAG: die Bytes, getrennt vom Rezept. Die Bedingung haengt an
     // `denoising`, NICHT an `params.initImage`: Letzteres ist der Pfad und darf null sein,
     // waehrend sehr wohl ein Bild mitlaeuft (API-Fall). `denoising !== null` ist per
     // Haertung genau dann wahr, wenn es ein Ausgangsbild gibt.
     const initData = (params.denoising !== null || task !== "txt2img") && init !== null ? base64OfDataUrl(init.dataUrl) : null;
-    const job: ComfyJob | null = task !== "txt2img" && workflow !== null ? { task, workflow } : null;
+    const job: ComfyJob | null = task === "txt2img" || workflow === null ? null
+      : task === "edit" || task === "upscale" || task === "img2img" || task === "controlnet-canny" ? { task, workflow: workflow as ActiveWorkflow }
+      : {
+          task, workflow: workflow as ExtraWorkflow, refs: refs.map((r) => base64OfDataUrl(r.dataUrl)),
+          mask: task === "inpaint" && mask !== null ? base64OfDataUrl(mask.dataUrl) : null,
+        };
     const result = await this.runGeneration(params, initData, undefined, job !== null ? { comfyJob: job } : undefined);
     // Ergebnis kann nach onunload eintreffen — runGeneration hat dann selbst schon keine
     // späte State-Mutation vorgenommen; hier zusätzlich kein Bild, keine Historie schreiben.
@@ -1323,7 +1489,8 @@ export class LocalImageGeneratorApp {
           prompt: params.prompt, negativePrompt: params.negativePrompt, seed: params.seed, steps: params.steps,
           cfg: params.cfg, model: params.model, width: params.width, height: params.height, created: params.date,
           denoising: params.denoising, initImage: params.initImage, initCrop: params.initCrop,
-          ...(params.task === "edit" ? { task: "edit" as const } : {}),
+          ...(params.task !== undefined ? { task: params.task } : {}),
+          ...(params.references !== undefined ? { references: params.references } : {}),
           ...(params.workflow !== undefined ? { workflow: params.workflow } : {}),
         });
       }
@@ -1353,6 +1520,7 @@ export class LocalImageGeneratorApp {
         const made = await ensureVaultFolder(app, folder);
         if (!made.ok) throw new Error(made.message);
         const want = made.path === "" ? filename : `${made.path}/${filename}`;
+        // `getAbstractFileByPath`: Belegungsprobe, auch ein Ordner belegt den Namen (`getFileByPath` sähe ihn nicht).
         path = firstFreeName(want, "file", (p) => app.vault.getAbstractFileByPath(p) !== null || pathReserved(app, p) !== null, { style: "dash" });
       }
       const release = reservePath(app, path);
@@ -1397,6 +1565,9 @@ export class LocalImageGeneratorApp {
   async saveImage(mode: "create" | "insert"): Promise<void> {
     const img = this.state.image;
     if (!img) return;
+    // Ziel VOR dem Schreiben der Bilddatei festhalten: wechselt die Notiz dazwischen, landete der Embed sonst in einer anderen.
+    const target = mode === "insert" ? mainMarkdownView(this.app) : null;
+    const targetPath = target?.file.path;
     let file: TFile;
     try {
       // Aus dem beim Generieren eingefrorenen Zeitstempel ableiten, nicht aus "jetzt":
@@ -1411,9 +1582,14 @@ export class LocalImageGeneratorApp {
     }
 
     if (mode === "insert") {
-      const editor = this.app.workspace.getActiveViewOfType(MarkdownView)?.editor;
-      if (editor) editor.replaceSelection(`![[${file.path}]]`);
-      else new Notice(t("generate.insertNeedsEditor"));
+      // Über den Kit-Baustein: eine Markierung bleibt stehen (eingefügt wird dahinter), Frontmatter und Codeblöcke werden nicht zerschnitten.
+      const still = target?.editor !== undefined && target.file.path === targetPath && target.view.getMode() === "source";
+      try {
+        if (still) insertAtCursor(target.view, `![[${file.path}]]`);
+        else new Notice(t("generate.insertNeedsEditor"));
+      } catch (e) {
+        new Notice(fenceRefusal(e, getLang() === "de" ? INSERT_STRINGS_DE : INSERT_STRINGS_EN) ?? errorMessage(e));
+      }
       new Notice(t("notice.saved", file.path));
       return;
     }

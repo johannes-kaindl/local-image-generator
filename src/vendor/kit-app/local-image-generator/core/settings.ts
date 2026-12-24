@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/local-image-generator/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/apps/local-image-generator/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Plugin-Settings — pure. Leerer outputFolder = Obsidians Attachment-Logik,
 // leerer noteFolder = Notiz landet neben dem Bild.
 
@@ -57,7 +57,9 @@ export interface HistoryEntry {
   initCrop: Crop | null;
   /** Nur bei einem ComfyUI-Bearbeiten-Lauf gesetzt; fehlt bei Erzeugen-Laeufen und bei allen Alt-Eintraegen.
    *  Hochskalieren kommt nicht in den Verlauf: es hat kein Rezept ausser Quelle und Workflow. */
-  task?: "edit";
+  task?: "edit" | "inpaint" | "references" | "img2img" | "controlnet-canny";
+  /** Vault-Pfade der zusätzlichen Referenzbilder; nur bei `references`. */
+  references?: string[];
   /** Dateiname des ComfyUI-Workflows im Workflow-Ordner — fehlt ausserhalb des comfy-Modus und bei Alt-Eintraegen. */
   workflow?: string;
 }
@@ -119,7 +121,9 @@ export interface LigSettings {
    *  in derselben `data.json` gelesen wird. */
   comfyWorkflowFolder: string;
   /** Gewaehlte Datei je Rolle (Dateiname im Ordner). Leer oder nicht mehr vorhanden = die erste gueltige der Rolle. */
-  comfyWorkflowSelection: { txt2img: string; edit: string; upscale: string };
+  comfyWorkflowSelection: { txt2img: string; edit: string; upscale: string; inpaint: string; references: string; img2img: string; "controlnet-canny": string };
+  /** ComfyUI nach jedem Lauf die Modelle entladen lassen (`POST /free`). Der Dienst wird geteilt, deshalb Standard aus. */
+  comfyFreeAfterRun: boolean;
   /** Endpunktwahl gegenüber dem LLM Endpoint Manager für den Server-Modus (Capability
    *  "image", Entscheidung Johannes 2026-09-17: zwei ROLLEN am selben Manager statt zwei
    *  Settings-Felder). Ohne installierten Manager bleibt `endpoint` die eine Wahrheit für
@@ -162,7 +166,8 @@ export const DEFAULT_SETTINGS: LigSettings = {
   showModelPicker: false,
   comfyWorkflowPath: "",
   comfyWorkflowFolder: "",
-  comfyWorkflowSelection: { txt2img: "", edit: "", upscale: "" },
+  comfyWorkflowSelection: { txt2img: "", edit: "", upscale: "", inpaint: "", references: "", img2img: "", "controlnet-canny": "" },
+  comfyFreeAfterRun: false,
   serverEndpointChoice: {},
   comfyEndpointChoice: {},
   playgroundShortcutName: "Generate Image (Obsidian)",
@@ -187,6 +192,7 @@ function migrateHistory(raw: unknown[]): HistoryEntry[] {
         initCrop?: unknown;
         task?: unknown;
         workflow?: unknown;
+        references?: unknown;
       } =>
         isPlainObject(h) &&
         typeof h["prompt"] === "string" &&
@@ -195,10 +201,11 @@ function migrateHistory(raw: unknown[]): HistoryEntry[] {
         typeof h["model"] === "string" &&
         typeof h["created"] === "string",
     )
-    .map(({ task, workflow, ...h }) => ({
+    .map(({ task, workflow, references, ...h }) => ({
       ...h,
       // Seit dem Workflow-Ordner: nur ein gueltiger Wert bleibt, ein Alt-Eintrag bekommt kein Feld (kein Default).
-      ...(task === "edit" ? { task: "edit" as const } : {}),
+      ...(task === "edit" || task === "inpaint" || task === "references" || task === "img2img" || task === "controlnet-canny" ? { task: task } : {}),
+      ...(Array.isArray(references) && references.every((r) => typeof r === "string") ? { references: references } : {}),
       ...(typeof workflow === "string" && workflow !== "" ? { workflow } : {}),
       // Migration 0.3→0.4: Alt-Einträge sind alle SD-Turbo-512er.
       width: typeof h.width === "number" ? h.width : 512,
@@ -296,7 +303,15 @@ export const SETTINGS_SCHEMA: SettingsSchema<LigSettings> = {
   historyView: oneOf<LigSettings["historyView"]>(["recent", "grouped"]),
   builtinModel: oneOf<BuiltinModelId>(["sd-turbo", "sdxl-turbo"]),
   showModelPicker: check<boolean>((v) => typeof v === "boolean"),
-  comfyWorkflowSelection: check<LigSettings["comfyWorkflowSelection"]>(
-    (v) => isPlainObject(v) && typeof v["txt2img"] === "string" && typeof v["edit"] === "string" && typeof v["upscale"] === "string",
-  ),
+  comfyFreeAfterRun: check<boolean>((v) => typeof v === "boolean"),
+  // Die Auswahl für Inpainting und Referenzbilder ist später dazugekommen: ein Stand ohne sie bleibt gültig und bekommt leere Werte.
+  comfyWorkflowSelection: (raw, fallback) => {
+    if (!isPlainObject(raw)) return fallback;
+    const s = raw;
+    const str = (v: unknown): string => (typeof v === "string" ? v : "");
+    return {
+      txt2img: str(s["txt2img"]), edit: str(s["edit"]), upscale: str(s["upscale"]), inpaint: str(s["inpaint"]), references: str(s["references"]),
+      img2img: str(s["img2img"]), "controlnet-canny": str(s["controlnet-canny"]),
+    };
+  },
 };

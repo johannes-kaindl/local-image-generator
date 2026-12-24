@@ -1,10 +1,10 @@
-// vendored from obsidian-kit@0.161.1, src/apps/local-image-generator/core/generation.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/apps/local-image-generator/core/generation.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Generations-Grenzen — ersetzen den frueheren Modell-Katalog (models.ts ist entfallen):
 // der Server hält die Modelle, das Plugin bietet generische, ehrliche Regler.
 import { modelById, type BuiltinModelId } from "./model-manifest";
 import type { EngineChoice } from "./settings";
-import type { WorkflowRole } from "../../../kit/comfy-workflow";
-import type { ActiveWorkflow } from "../../../kit/comfy-library";
+import type { ExtendedWorkflow } from "../../../kit/comfy-extra";
+import type { ComfyTask } from "./comfy-tasks";
 
 export interface SizeOption { width: number; height: number; }
 
@@ -77,7 +77,7 @@ export interface BackendCapabilities {
 }
 
 /** Welche Aufgabe im comfy-Modus gerade gilt — die Rolle des Workflows. */
-export type ComfyTask = WorkflowRole;
+export type { ComfyTask };
 
 /** Der Kontext, aus dem die Faehigkeiten folgen. Bewusst eine diskriminierte Union statt
  *  weiterer Stellungsargumente: `model` wurde zu einem Pflichtfeld, weil ein still auf den
@@ -88,7 +88,7 @@ export type ComfyTask = WorkflowRole;
 export type BackendContext =
   | { mode: "builtin"; model: BuiltinModelId }
   | { mode: "server" }
-  | { mode: "comfy"; task: ComfyTask; workflow: ActiveWorkflow | null }
+  | { mode: "comfy"; task: ComfyTask; workflow: ExtendedWorkflow | null }
   | { mode: "playground" };
 
 /** Was ein Backend ehrlich kann. Im builtin-Modus haengt das Ergebnis vom AKTIVEN Modell ab
@@ -126,8 +126,8 @@ export function backendCapabilities(ctx: BackendContext): BackendCapabilities {
     };
   }
   if (ctx.mode === "comfy") {
-    // Kein Workflow-Feld fasst CFG an (Sampler, Scheduler, CFG, LoRAs und Upscaler gehoeren dem Nutzer), und ein Denoise
-    // hat keine der drei Aufgaben: Bearbeiten fuehrt die Vorlage als Referenz, nicht als Startlatent.
+    // Kein Workflow-Feld fasst CFG an (Sampler, Scheduler, CFG, LoRAs und Upscaler gehoeren dem Nutzer). Ein Denoise hat
+    // nur img2img: Bearbeiten fuehrt die Vorlage als Referenz, nicht als Startlatent.
     const common = { cfg: false, denoising: false, minSteps: STEPS.min, maxSteps: STEPS.max, fixedSize: null, sizes: null };
     if (ctx.task === "upscale") {
       return { ...common, negativePrompt: false, initImage: true, initRequired: true, prompt: false, steps: false, seed: false, size: false };
@@ -136,11 +136,21 @@ export function backendCapabilities(ctx: BackendContext): BackendCapabilities {
       // Kein Negativ: im Referenz-Graphen sind von `positive` aus beide Text-Knoten erreichbar (classifyWorkflow).
       return { ...common, negativePrompt: false, initImage: true, initRequired: true, prompt: true, steps: true, seed: true, size: false };
     }
-    // Erzeugen. Ohne brauchbaren Workflow ist nichts ausfuehrbar (die Statuszeile nennt den Grund); der Negativ-Slot ist
-    // Teil der Sampler-Erkennung und existiert nur mit Workflow. Groesse und Steps sichert die Abweisung in
+    if (ctx.task === "inpaint" || ctx.task === "references" || ctx.task === "img2img" || ctx.task === "controlnet-canny") {
+      // Vorlage Pflicht; Negativ nur mit eigenem Text-Knoten. Die Groesse kommt aus Vorlage bzw. Workflow, nur bei
+      // ControlNet ist sie die des leeren Latents und damit waehlbar.
+      const negative = ctx.workflow !== null && "negative" in ctx.workflow.slots && ctx.workflow.slots.negative !== null;
+      return {
+        ...common, negativePrompt: negative, initImage: true, initRequired: true, prompt: true, steps: true, seed: true,
+        size: ctx.task === "controlnet-canny", denoising: ctx.task === "img2img",
+      };
+    }
+    // Erzeugen. Ohne brauchbaren Workflow ist nichts ausfuehrbar (die Statuszeile nennt den Grund). Negativ nur, wenn die
+    // Negativ-Seite des Samplers einen EIGENEN Text-Knoten hat: ohne ihn (FluxGuidance, ConditioningZeroOut) verwirft
+    // `patchWorkflow` die Eingabe (das Panel sperrt dann das Feld). Groesse und Steps sichert die Abweisung in
     // inspectWorkflow.
     return {
-      ...common, negativePrompt: ctx.workflow !== null, initImage: false, initRequired: false,
+      ...common, negativePrompt: ctx.workflow !== null && !(ctx.workflow.role === "txt2img" && ctx.workflow.slots.negative === null), initImage: false, initRequired: false,
       prompt: true, steps: true, seed: true, size: true,
     };
   }
@@ -166,7 +176,7 @@ export function backendCapabilities(ctx: BackendContext): BackendCapabilities {
 export function toBackendContext(
   mode: EngineChoice,
   builtinModel: BuiltinModelId,
-  comfy: { task: ComfyTask; workflow: ActiveWorkflow | null },
+  comfy: { task: ComfyTask; workflow: ExtendedWorkflow | null },
 ): BackendContext {
   if (mode === "builtin") return { mode, model: builtinModel };
   if (mode === "comfy") return { mode, task: comfy.task, workflow: comfy.workflow };

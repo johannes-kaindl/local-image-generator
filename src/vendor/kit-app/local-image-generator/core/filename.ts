@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/local-image-generator/core/filename.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/apps/local-image-generator/core/filename.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { applyPolicy, DEFAULT_FILENAME_POLICY } from "../../../kit/filename-policy";
 import { localFileStamp, localIso } from "../../../kit/local-stamp";
 import { baseName, splitFileName } from "../../../kit/rel-path";

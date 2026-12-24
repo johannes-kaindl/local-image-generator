@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/local-image-generator/core/model-manifest.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/apps/local-image-generator/core/model-manifest.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Katalog der eingebauten Modelle — die redaktionelle Seite (Kennung, Lizenz,
 // Attribution, Regler-Bereich) steht hier; Pfade, Größen und SHA-256 kommen aus dem Manifest, das der Build des
 // Plugins erzeugt (dort `scripts/build-assets.mjs`) und das `mountLocalImageGenerator` hier einsetzt
@@ -9,6 +9,7 @@
 import { joinAssetUrl } from "../../../kit/asset-store";
 import { missingBytes as kitMissingBytes } from "../../../kit/asset-bytes";
 import type { SizeOption } from "./generation";
+import { baseName } from "../../../kit/rel-path";
 
 export type AssetKey = string;
 
@@ -219,7 +220,7 @@ export function assetUrl(baseUrl: string, f: AssetFile): string {
  *  Download) und hash-gebunden (eine neue Konversion bekommt neue Schlüssel, alte Einträge
  *  werden nie für gültig gehalten). Cache-API-Keys müssen URL-förmig sein. */
 export function cacheKey(f: AssetFile): string {
-  const base = f.path.split("/").pop() ?? f.path;
+  const base = baseName(f.path);
   return `https://lig-asset.invalid/${f.key}/${f.sha256.slice(0, 16)}/${base}`;
 }
 
@@ -232,7 +233,7 @@ export function cacheKey(f: AssetFile): string {
  *  Funktion denselben Schluessel wie `cacheKey()` — dort ist nichts zu migrieren. NICHT fuer
  *  neue Downloads verwenden. */
 export function legacyCacheKey(f: AssetFile): string {
-  const base = f.path.split("/").pop() ?? f.path;
+  const base = baseName(f.path);
   const legacyPart = f.key.startsWith("sd-turbo/") ? f.key.slice("sd-turbo/".length) : f.key;
   return `https://lig-asset.invalid/${legacyPart}/${f.sha256.slice(0, 16)}/${base}`;
 }

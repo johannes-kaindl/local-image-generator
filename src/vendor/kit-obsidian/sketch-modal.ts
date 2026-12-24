@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/obsidian/sketch-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/obsidian/sketch-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** sketch-modal — der Wirt der Zeichenfläche: `openSketch(app, opts)` öffnet ein bildschirmfüllendes `Modal` mit der Leiste OBEN (Spec § 4.4; der Wirt ist nach der iPad-Messung vom 2026-12-10 das Modal, nicht der
  *  Tab: „gleich gut“) und der Fläche aus `sketch-surface`. Es erfüllt den Typ `OpenSketch` aus `sketch-types`; `requestSketch` ruft es als Rückfall (`host.openSketch`).
  *
@@ -68,6 +68,8 @@ export interface SketchModalPorts {
 /** Was der Wirt über den Vertrag `SketchRequest` hinaus kennt; alles optional. */
 export interface OpenSketchModalOptions extends OpenSketchOptions {
   strings?: SketchStringsOverride;
+  /** Ordner für neu angelegte Skizzen-Dateien; leer oder fehlend = Anhangordner der Notiz. Ein Ordner, der sich nicht benutzen lässt, kostet keine Striche: Anhangordner plus Meldung. */
+  folder?: string;
   input?: Partial<SketchInputSettings>;
   style?: { width?: number; smoothing?: number; pressureInfluence?: number; kind?: StrokeKind };
   /** Papier einer NEUEN Skizze: `#rgb`/`#rrggbb` in Kleinschreibung oder `null` für durchsichtig (Standard: helles Papier). Eine vorhandene Skizze behält ihr Papier. */
@@ -446,8 +448,13 @@ class SketchModal extends Modal {
   private async forkToNewFile(svg: string, first = false): Promise<void> {
     const lang = this.opts.strings?.lang ?? pickLang(readObsidianLanguage());
     const name = safeFileName(this.app, sketchFileName((this.opts.ports?.now ?? ((): Date => new Date()))(), lang), { caller: this.opts.caller }).name;
-    const made = await createAttachmentFile(this.app, { name, notePath: this.save?.notePath ?? null, content: svg });
+    const target = { name, notePath: this.save?.notePath ?? null, content: svg };
+    const folder = this.opts.folder ?? "";
+    let made = await createAttachmentFile(this.app, { ...target, folder });
+    const fallback = !made.ok && folder !== "" && made.code !== "exists";
+    if (fallback) made = await createAttachmentFile(this.app, target);
     if (!made.ok) throw new Error(made.message);
+    if (fallback) new Notice(this.strings.folderUnusable(folder, made.file.path));
     this.file = made.file;
     this.created = made.file;
     this.lastWritten = svg;

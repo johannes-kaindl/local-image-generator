@@ -1,4 +1,4 @@
-// vendored from code-kit@0.131.1, src/ts/web/gpu-probe.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.143.0, src/ts/web/gpu-probe.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // New in code-kit (Welle 48, E27), from local-image-generator `obsidian/ort-host.ts` `checkGpu` and three-d-codeblocks
 // `obsidian/webgl.ts` `isWebGLAvailable` (obsidian-kit `src/apps/`). No `obsidian` import: the document is passed in.
 

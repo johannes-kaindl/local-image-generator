@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/obsidian/sketch-request.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/obsidian/sketch-request.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Skizze anfordern (Spec DrawPad § 6, Weiche 6): `requestSketch(app, req, host)` ist der EINE Aufruf für Abnehmer. Ist DrawPad installiert und bereit (`readDrawPadApi`), übernimmt es mit den Stift-Einstellungen
  *  und der Dateiablage des Nutzers; sonst öffnet das Kit dieselbe Fläche (`host.openSketch`, Typ `OpenSketch` in `sketch-types`) mit den Startwerten. Kein Abnehmer hängt von DrawPad ab (Muster
  *  `safeFileName` und `filename-sanitizer`); die gerätelokale Finger-Einstellung gilt in beiden Wegen (`sketch-device`).
@@ -79,7 +79,13 @@ async function pngOverBackground(svg: string, size: RasterizeSvgOptions, bg: Ske
   if (vb !== null && vb.w > 0 && vb.h > 0) {
     const sx = strokes.width / vb.w;
     const sy = strokes.height / vb.h;
-    ctx.drawImage(a.source, -vb.x * sx, -vb.y * sy, a.width * sx, a.height * sy);
+    const { width, height } = a;
+    // Eine SVG-Vorlage in Eigengröße würde beim Hochskalieren unscharf: in Zielgröße neu rastern. Scheitert das (Grenzen), bleibt die erste Fassung.
+    if (bg.svg !== undefined && (sx > 1 || sy > 1)) {
+      const again = await rasterize(bg.svg, { width: Math.ceil(width * sx), height: Math.ceil(height * sy) });
+      if (again.ok) { try { a = await decode(again.bytes); } catch { /* die erste Fassung */ } }
+    }
+    ctx.drawImage(a.source, -vb.x * sx, -vb.y * sy, width * sx, height * sy);
   } else {
     const k = Math.min(strokes.width / a.width, strokes.height / a.height);
     ctx.drawImage(a.source, (strokes.width - a.width * k) / 2, (strokes.height - a.height * k) / 2, a.width * k, a.height * k);

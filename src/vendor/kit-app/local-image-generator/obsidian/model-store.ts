@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/local-image-generator/obsidian/model-store.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/apps/local-image-generator/obsidian/model-store.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Asset-Ablage des Plugins: Cache API im Electron-Profil, AUSSERHALB des Vaults. Die Mechanik (Streaming mit mitlaufender Prüfsumme, Abbruch, Stillstands-Frist, Migration alter
 // Schlüssel) ist code-kit `web/asset-store` (`AssetStore`); hier steht nur, was am Manifest dieses Plugins hängt: `cacheKey()` bleibt (Bestandsdownloads), nur HTTP 200 zählt
 // (ein 206 ist ein halber Bereich), und das Kit kennt jede Datei unter ihrem Manifest-Pfad (er steht so in Fortschritt und Fehlertexten). Kein obsidian-Import.

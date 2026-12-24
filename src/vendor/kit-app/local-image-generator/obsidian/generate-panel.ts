@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/local-image-generator/obsidian/generate-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/apps/local-image-generator/obsidian/generate-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Das Generate-Panel des Hubs (UI-STANDARD §1/§4, Mount-once: Prompt/Preview überleben
 // Refreshes). Kennt weder Plugin noch Engine — nur den schmalen ViewHost.
 import { setIcon, setTooltip } from "obsidian";
@@ -55,7 +55,20 @@ export class GeneratePanel implements HubPanel<TabId> {
   private cfgValueEl!: HTMLElement;
   private cfgLabelEl!: HTMLElement;
   private negativePromptRowEl!: HTMLElement;
+  private negativeHintEl!: HTMLElement;
   private initRowEl!: HTMLElement;
+  /** Inpainting: Maske; Referenzen: je eine Zeile pro Bild; Server-Modus: Hinweis. */
+  private maskRowEl!: HTMLElement;
+  private maskThumbEl!: HTMLImageElement;
+  private maskStateEl!: HTMLElement;
+  private maskPaintBtn!: HTMLButtonElement;
+  private maskClearBtn!: HTMLButtonElement;
+  private referencesEl!: HTMLElement;
+  private renderedReferenceSig: string | null = null;
+  private comfyOnlyEl!: HTMLElement;
+  private comfyMemoryEl!: HTMLElement;
+  /** Der img2img-Workflow, dessen Denoise-Startwert der Regler zuletzt bekommen hat. */
+  private denoiseFile: string | null = null;
   private initThumbEl!: HTMLImageElement;
   private initPathEl!: HTMLElement;
   private initClearBtn!: HTMLButtonElement;
@@ -96,12 +109,15 @@ export class GeneratePanel implements HubPanel<TabId> {
     // ComfyUI: welche Aufgabe, mit welchem Workflow. Ueber dem Prompt, weil die Aufgabe bestimmt, was darunter steht.
     this.comfyRowEl = root.createDiv({ cls: "lig-row lig-comfy-row" });
     this.comfyTaskSlotEl = this.comfyRowEl.createSpan({ cls: "lig-comfy-task" });
-    this.comfyWorkflowLabelEl = this.comfyRowEl.createSpan({ text: t("comfy.workflow"), cls: "lig-label lig-comfy-workflow-label" });
-    this.comfyWorkflowEl = this.comfyRowEl.createEl("select", { cls: "dropdown lig-comfy-workflow" });
+    const choice = this.comfyRowEl.createSpan({ cls: "lig-comfy-choice" });
+    this.comfyWorkflowLabelEl = choice.createSpan({ text: t("comfy.workflow"), cls: "lig-label lig-comfy-workflow-label" });
+    this.comfyWorkflowEl = choice.createEl("select", { cls: "dropdown lig-comfy-workflow" });
     this.comfyWorkflowEl.setAttribute("aria-label", t("comfy.workflow"));
     this.comfyWorkflowEl.addEventListener("change", () => {
       this.host.selectComfyWorkflow(this.host.getPanelState().comfyTask, this.comfyWorkflowEl.value);
     });
+
+    this.comfyMemoryEl = root.createDiv({ cls: "lig-label lig-comfy-memory is-hidden" });
 
     const promptRow = root.createDiv({ cls: "lig-prompt-row" });
     this.promptRowEl = promptRow;
@@ -125,6 +141,7 @@ export class GeneratePanel implements HubPanel<TabId> {
       this.host.setNegativePrompt(this.negativePromptEl.value);
       this.refresh();
     });
+    this.negativeHintEl = negativePromptRow.createDiv({ cls: "lig-label lig-negative-hint is-hidden", text: t("generate.negativeNoSlot") });
 
     // Vorlagen-Zeile (img2img). Ganz versteckt, wenn das Backend kein Ausgangsbild kann.
     this.initRowEl = root.createDiv({ cls: "lig-row lig-init-row" });
@@ -143,6 +160,17 @@ export class GeneratePanel implements HubPanel<TabId> {
     // Design), sonst laufen alle spaeteren Panel-Erzeugungen still als img2img weiter.
     this.initClearBtn = this.initRowEl.createEl("button", { text: t("generate.initImageClear"), cls: "lig-init-clear" });
     this.initClearBtn.addEventListener("click", () => this.host.clearInitImage());
+
+    this.maskRowEl = root.createDiv({ cls: "lig-row lig-init-row lig-mask-row" });
+    this.maskRowEl.createSpan({ text: t("generate.mask"), cls: "lig-label" });
+    this.maskThumbEl = this.maskRowEl.createEl("img", { cls: "lig-init-thumb lig-mask-thumb" });
+    this.maskStateEl = this.maskRowEl.createSpan({ cls: "lig-init-path" });
+    this.maskPaintBtn = this.maskRowEl.createEl("button", { text: t("generate.maskPaint"), cls: "lig-mask-paint" });
+    this.maskPaintBtn.addEventListener("click", () => this.host.paintMask());
+    this.maskClearBtn = this.maskRowEl.createEl("button", { text: t("generate.maskClear"), cls: "lig-mask-clear" });
+    this.maskClearBtn.addEventListener("click", () => this.host.clearMask());
+    this.referencesEl = root.createDiv({ cls: "lig-references" });
+    this.comfyOnlyEl = root.createDiv({ cls: "lig-label lig-comfy-only is-hidden", text: t("generate.comfyOnly") });
 
     this.chipsEl = root.createDiv({ cls: "lig-row lig-chips" });
 
@@ -388,6 +416,8 @@ export class GeneratePanel implements HubPanel<TabId> {
       this.cfgValueEl.setText(String(cfg));
     }
     // Die Vorlage selbst setzt der HOST (nur er kann den Vault lesen) — hier nur der Regler.
+    // Der Wert des Eintrags gewinnt gegen den Startwert seines Workflows.
+    if (entry.task === "img2img") this.denoiseFile = entry.workflow ?? null;
     const denoise = entry.denoising ?? DENOISING.default;
     this.denoiseEl.value = String(denoise);
     this.denoiseValueEl.setText(Number(this.denoiseEl.value).toFixed(2));
@@ -416,6 +446,8 @@ export class GeneratePanel implements HubPanel<TabId> {
     // noch CFG noch andere Größen; der Steps-Slider bekommt den Bereich des Modells. Grenzen nur
     // beim Wechsel setzen — der Wert wird dabei in den neuen Bereich geklemmt.
     this.negativePromptRowEl.toggleClass("is-hidden", !vm.controls.negative);
+    this.negativePromptEl.disabled = vm.controls.negativeLocked;
+    this.negativeHintEl.toggleClass("is-hidden", !vm.controls.negativeLocked);
     this.cfgLabelEl.toggleClass("is-hidden", !vm.controls.cfg);
     this.cfgEl.toggleClass("is-hidden", !vm.controls.cfg);
     this.cfgValueEl.toggleClass("is-hidden", !vm.controls.cfg);
@@ -471,6 +503,11 @@ export class GeneratePanel implements HubPanel<TabId> {
     this.initClearBtn.toggleClass("is-hidden", init === null);
     this.initCropBtn.toggleClass("is-hidden", init === null);
     if (init !== null) this.initThumbEl.src = init.dataUrl;
+    this.renderMask(vm, state);
+    this.renderReferences(vm, state);
+    this.comfyOnlyEl.toggleClass("is-hidden", !vm.comfyOnlyHint);
+    this.comfyMemoryEl.toggleClass("is-hidden", vm.comfyMemory === null);
+    this.comfyMemoryEl.setText(vm.comfyMemory ?? "");
     this.initPathEl.setText(init === null ? t("generate.initImageNone") : state.initCrop !== null ? t("generate.initPathCrop", init.path) : init.path);
     if (this.stepsRange?.min !== vm.controls.stepsMin || this.stepsRange.max !== vm.controls.stepsMax) {
       this.stepsRange = { min: vm.controls.stepsMin, max: vm.controls.stepsMax };
@@ -524,6 +561,41 @@ export class GeneratePanel implements HubPanel<TabId> {
   /** Aufgaben-Schalter und Workflow-Dropdown. Der Schalter haelt alle drei Stellungen waehlbar: der Kit-Baustein kennt
    *  kein Sperren einzelner Stellungen (die Pfeiltasten wuerden ein von aussen gesperrtes Feld trotzdem waehlen). Der
    *  Tooltip nennt den Grund, Statuszeile und Knopf sagen, warum in dieser Stellung nichts geht. */
+  private renderMask(vm: ReturnType<typeof buildViewModel>, state: ReturnType<ViewHost["getPanelState"]>): void {
+    this.maskRowEl.toggleClass("is-hidden", vm.mask === null);
+    if (vm.mask === null) return;
+    this.maskThumbEl.toggleClass("is-hidden", state.mask === null);
+    if (state.mask !== null) this.maskThumbEl.src = state.mask.dataUrl;
+    this.maskStateEl.setText(vm.mask.painted ? t("generate.maskSet") : t("generate.maskNone"));
+    this.maskPaintBtn.disabled = !vm.mask.enabled;
+    this.maskClearBtn.toggleClass("is-hidden", !vm.mask.painted);
+  }
+
+  /** Je verlangtem Bild eine Zeile; die erste Referenz ist die Vorlagen-Zeile darueber. */
+  private renderReferences(vm: ReturnType<typeof buildViewModel>, state: ReturnType<ViewHost["getPanelState"]>): void {
+    const need = vm.references?.need ?? 0;
+    this.referencesEl.toggleClass("is-hidden", need === 0);
+    const sig = `${need}|${state.extraRefs.slice(0, need).map((r) => r.path).join("\n")}`;
+    if (sig === this.renderedReferenceSig) return;
+    this.renderedReferenceSig = sig;
+    this.referencesEl.empty();
+    for (let i = 0; i < need; i++) {
+      const ref = state.extraRefs[i];
+      const row = this.referencesEl.createDiv({ cls: "lig-row lig-init-row lig-reference-row" });
+      row.createSpan({ text: t("generate.reference", i + 2), cls: "lig-label" });
+      if (ref !== undefined) row.createEl("img", { cls: "lig-init-thumb" }).src = ref.dataUrl;
+      row.createSpan({ cls: "lig-init-path", text: ref?.path ?? t("generate.referenceNone") });
+      const pick = row.createEl("button", { text: t("generate.initImagePick"), cls: "lig-reference-pick" });
+      // Ein Platz hinter einer Luecke wird erst waehlbar, wenn die davor belegt sind: die Reihenfolge ist die der Knoten.
+      pick.disabled = i > state.extraRefs.length;
+      pick.addEventListener("click", () => this.host.pickReference(i));
+      if (ref !== undefined) {
+        const remove = row.createEl("button", { text: t("generate.initImageClear"), cls: "lig-reference-remove" });
+        remove.addEventListener("click", () => this.host.removeReference(i));
+      }
+    }
+  }
+
   private renderComfy(vm: ReturnType<typeof buildViewModel>, state: ReturnType<ViewHost["getPanelState"]>): void {
     const c = vm.comfy;
     this.comfyRowEl.toggleClass("is-hidden", c === null);
@@ -551,6 +623,13 @@ export class GeneratePanel implements HubPanel<TabId> {
     this.comfyWorkflowEl.toggleClass("is-hidden", none);
     this.comfyWorkflowLabelEl.toggleClass("is-hidden", none);
     if (c.selected !== null) this.comfyWorkflowEl.value = c.selected;
+    const redraw = comfyActive(state);
+    if (redraw !== null && redraw.role === "img2img" && redraw.file !== this.denoiseFile) {
+      this.denoiseFile = redraw.file;
+      this.denoiseEl.value = String(redraw.slots.workflowDenoise);
+      this.denoiseValueEl.setText(Number(this.denoiseEl.value).toFixed(2));
+      this.host.setRecipe(this.currentRecipe());
+    }
     // Ein anderer aktiver Workflow derselben Aufgabe bringt seine eigene Schrittzahl mit: sie ist der bessere Startwert
     // als der alte. Ein Aufgabenwechsel laesst die Steps stehen.
     const active = comfyActive(state);
