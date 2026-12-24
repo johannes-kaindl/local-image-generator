@@ -3387,7 +3387,7 @@ async function runComfyTaskChecks(cdp: Cdp, generateTimeoutMs: number): Promise<
   const graph52 = mockComfyState()?.graph ?? {};
   const lora = Object.values(graph52).some((n) => (n as { inputs?: Record<string, unknown> }).inputs?.lora_name === "pixel-art-xl.safetensors");
   const erwOptionen = ["flux3-klein.api.json", "sdxl-base.api.json", "sdxl-pixel-art.api.json"];
-  const ok52 = JSON.stringify(dom.tasks) === JSON.stringify(["txt2img", "edit", "inpaint", "references", "upscale"]) && JSON.stringify(dom.options) === JSON.stringify(erwOptionen)
+  const ok52 = JSON.stringify(dom.tasks) === JSON.stringify(["txt2img", "edit", "img2img", "controlnet-canny", "inpaint", "references", "upscale"]) && JSON.stringify(dom.options) === JSON.stringify(erwOptionen)
     && dom.selected === "flux3-klein.api.json" && gewaehlt === "sdxl-pixel-art.api.json" && lauf52?.workflow === "sdxl-pixel-art.api.json" && lora;
   record(N52, ok52, `Schalter [${dom.tasks.join(", ")}] · Dropdown [${dom.options.join(", ")}], gewählt „${dom.selected}“ · nach Wechsel gespeichert „${gewaehlt}“ · Lauf-Workflow „${String(lauf52?.workflow)}“ · LoRA im empfangenen Graphen: ${String(lora)}`);
 
@@ -4095,6 +4095,8 @@ async function runW50Checks(start: Cdp, port: number, vault: string | undefined,
   `);
   await cdp.evaluate(`const p = ${P}; p.settings.comfyFreeAfterRun = false; await p.saveSettings(); return true;`);
 
+  // Zähler des Mocks laufen über mehrere Smoke-Läufe weiter: gemessen wird der Zuwachs ab hier.
+  const freeStart = mockDatei().counts.free ?? 0;
   await aufgabe("img2img");
   await setzeVorlage();
   await pause(600);
@@ -4135,13 +4137,21 @@ async function runW50Checks(start: Cdp, port: number, vault: string | undefined,
   await aufgabe("references");
   await setzeVorlage();
   await pause(600);
-  await klick(cdp, `document.querySelector(".lig-reference-row .lig-reference-pick")`);
-  await pause(600);
-  await cdp.send("Input.insertText", { text: "w50-zweite" });
-  await pause(500);
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", ...enter });
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...enter });
-  await pause(900);
+  // Der Lauf wird erst frei, wenn jeder Referenz-Platz des Workflows belegt ist: beide Plätze nacheinander füllen.
+  const knopfStand = (): Promise<{ gesperrt: boolean; status: string }> => cdp.evaluate(`return { gesperrt: document.querySelector(".lig-generate").disabled, status: document.querySelector(".lig-status-text")?.textContent?.trim() ?? "" };`);
+  const teils: string[] = [];
+  for (const platz of [0, 1]) {
+    teils.push(JSON.stringify(await knopfStand()));
+    await klick(cdp, `document.querySelectorAll(".lig-reference-row .lig-reference-pick")[${platz}]`);
+    await pause(600);
+    await cdp.send("Input.insertText", { text: "w50-zweite" });
+    await pause(500);
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", ...enter });
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...enter });
+    await pause(900);
+  }
+  await bild("w50-referenzen-belegt");
+  console.log(`  (Referenzen, Knopf vor jedem Belegen: ${teils.join(" · ")})`);
   const uploadVorher = mockDatei().counts.upload ?? 0;
   const l72 = await lauf1("combine both");
   const uploads72 = (mockDatei().counts.upload ?? 0) - uploadVorher;
@@ -4149,14 +4159,14 @@ async function runW50Checks(start: Cdp, port: number, vault: string | undefined,
 
   const ui73 = await reglerSichtbar();
   await bild("w50-speicherzeile");
-  const free0 = mockDatei().counts.free ?? 0;
+  const free0 = (mockDatei().counts.free ?? 0) - freeStart;
   record(N73, ui73.speicher !== null && /\d/.test(ui73.speicher) && free0 === 0, `Zeile ${JSON.stringify(ui73.speicher)} · /free bei Schalter aus ${free0}`);
 
   await cdp.evaluate(`const p = ${P}; p.settings.comfyFreeAfterRun = true; await p.saveSettings(); return true;`);
   await aufgabe("txt2img");
   const l74 = await lauf1("a paper boat again");
   await pause(2500);
-  const free1 = mockDatei().counts.free ?? 0;
+  const free1 = (mockDatei().counts.free ?? 0) - freeStart;
   record(N74, (l74?.width ?? -1) > 0 && free1 === 1, `Lauf ${JSON.stringify(l74)} · /free ${free1} · Körper ${JSON.stringify(mockDatei().free)}`);
   await cdp.evaluate(`const p = ${P}; p.settings.comfyFreeAfterRun = false; await p.saveSettings(); return true;`);
 
