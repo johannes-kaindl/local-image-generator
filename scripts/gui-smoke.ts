@@ -72,7 +72,7 @@
  * laufende Instanz nach vorn statt der Zweitinstanz.
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 import { join } from "node:path";
 // Die CDP-Brücke liegt seit 2026-08-16 zentral im Dach (tools/obsidian-cdp/) und wird
@@ -81,6 +81,8 @@ import { join } from "node:path";
 // ist die gewollte Meldung. Was ihr fehlt, wird DORT ergänzt, nicht hier nachgebaut.
 import { Cdp, attachTo, beimAbbruch, bereiteInstanzVor, entferneFakeManager, istAbgebrochen, installFakeManager, klicke, rechtsklickMenue, requireVisible, schliesseEinstellungen, schliesseMenue } from "../../../tools/obsidian-cdp/cdp.js";
 import { waehleEndpoint } from "./smoke-endpoint";
+import { capture } from "../../../tools/obsidian-cdp/shot.js";
+import { mobilAus, mobilEin } from "../../../tools/obsidian-cdp/chat-layout.js";
 import { createBilanz, parseArgs, runDriver, type KlickModusArgs } from "../../../tools/obsidian-cdp/bilanz.js";
 import { warteBis } from "../../../tools/obsidian-cdp/warten.js";
 // Der Build-Guard liegt ebenfalls zentral: `requireEigenerBuild` bricht ab, wenn der Build im
@@ -187,6 +189,14 @@ const PUNKTE = [
   "58. ComfyUI: Kontextmenü an Bilddatei und eingebettetem Bild bietet Bearbeiten/Hochskalieren, der Klick setzt Aufgabe und Vorlage",
   "59. ComfyUI: die Einstellungsseite zeigt das Feld Workflow-Ordner mit dem gespeicherten Wert",
   "60. Escape im echten Auswahldialog („Vorlage wählen“) liefert den Abbruch: das Versprechen löst mit null auf, die Vorlage bleibt",
+  "61. Aufgaben-Schalter mit fünf Aufgaben in schmaler Seitenleiste ohne Überlauf",
+  "62. „Maske malen…“ öffnet das Skizzenfenster ohne DrawPad",
+  "63. Referenz-Zeilen lassen sich belegen und wieder leeren",
+  "64. Server-Modus sagt, dass Masken und Referenzen dort nicht gehen (Englisch)",
+  "65. Negativ-Prompt ist mit Grund gesperrt, wenn der Workflow keinen Textknoten dafür hat",
+  "66. Bild einfügen behält den markierten Text",
+  "67. Aufgaben-Schalter mit emulateMobile ohne Überlauf",
+  "68. Server-Modus-Hinweis auf Deutsch",
 ] as const;
 
 /** Klick-Modus des Laufs (`--halten <ms>`, `--klick-gegenprobe`); Default 0 ms ohne Gegenprobe (Welle 21). */
@@ -3871,6 +3881,227 @@ async function runPlaygroundChecks(cdp: Cdp): Promise<void> {
   }
 }
 
+const W50 = PUNKTE.slice(PUNKTE.findIndex((n) => n.startsWith("61.")));
+
+/** Welle 50: neue Bedienteile des ComfyUI-Modus, Server-Hinweis, Einfügen, schmale Leiste und Mobil. Läuft zuletzt: `emulateMobile` und der Sprachwechsel laden die App neu, die Verbindung wird ersetzt. */
+async function runW50Checks(start: Cdp, port: number, vault: string | undefined, comfyEndpoint: string, serverEndpoint: string): Promise<Cdp> {
+  let cdp = start;
+  const [N61, N62, N63, N64, N65, N66, N67, N68] = W50 as unknown as string[];
+  const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+  const bilder = parseArgs(process.argv.slice(2)).value("bilder");
+  const bild = async (name: string): Promise<void> => {
+    if (!bilder) return;
+    mkdirSync(bilder, { recursive: true });
+    writeFileSync(join(bilder, `${name}.png`), await capture(cdp));
+  };
+  const up = await fetch(`${comfyEndpoint.replace(/\/+$/, "")}/system_stats`, { signal: AbortSignal.timeout(3000) }).then((r) => r.status === 200).catch(() => false);
+  if (!up) { for (const n of W50) nichtGemessen(n, `ComfyUI-Mock unter ${comfyEndpoint} antwortet nicht`); return cdp; }
+
+  const lese = (f: string): Record<string, { class_type: string; inputs: Record<string, unknown> }> => JSON.parse(readFileSync(join(process.cwd(), "comfy", "workflows", f), "utf8"));
+  const basis = lese("sdxl-base.api.json");
+  const sampler = Object.keys(basis).find((k) => basis[k]!.class_type === "KSampler")!;
+  // Ohne eigenen Negativ-Knoten: der Sampler bekommt die genullte positive Bedingung.
+  const ohneNeg = lese("sdxl-base.api.json");
+  const negId = (ohneNeg[sampler]!.inputs.negative as [string, number])[0];
+  delete ohneNeg[negId];
+  ohneNeg["90"] = { class_type: "ConditioningZeroOut", inputs: { conditioning: ohneNeg[sampler]!.inputs.positive } };
+  ohneNeg[sampler]!.inputs.negative = ["90", 0];
+  const maske = lese("sdxl-base.api.json");
+  const vae = (Object.values(maske).find((n) => n.class_type === "VAEDecode")!.inputs.vae) as [string, number];
+  maske["91"] = { class_type: "LoadImage", inputs: { image: "PLACEHOLDER.png" } };
+  maske["92"] = { class_type: "LoadImageMask", inputs: { image: "MASK.png", channel: "red" } };
+  maske["93"] = { class_type: "VAEEncode", inputs: { pixels: ["91", 0], vae } };
+  maske["94"] = { class_type: "SetLatentNoiseMask", inputs: { samples: ["93", 0], mask: ["92", 0] } };
+  delete maske[(maske[sampler]!.inputs.latent_image as [string, number])[0]];
+  maske[sampler]!.inputs.latent_image = ["94", 0];
+  const refs = lese("flux3-klein-edit.api.json");
+  refs["91"] = { class_type: "LoadImage", inputs: { image: "PLACEHOLDER2.png" } };
+  refs["92"] = { class_type: "LoadImage", inputs: { image: "PLACEHOLDER3.png" } };
+  const multi = Object.values(refs).find((n) => n.class_type === "ReferenceMultiLatent")!;
+  multi.inputs["images.image1"] = ["91", 0];
+  multi.inputs["images.image2"] = ["92", 0];
+
+  const ordner = `${SMOKE_FOLDER}/w50-flows`;
+  const dateien = {
+    "a-sdxl-base.api.json": basis, "b-ohne-negativ.api.json": ohneNeg, "c-inpaint.api.json": maske, "d-referenzen.api.json": refs,
+    "e-edit.api.json": lese("flux3-klein-edit.api.json"), "f-upscale.api.json": lese("upscale-4x-ultrasharp.api.json"),
+  };
+  const vorlage = `${SMOKE_FOLDER}/w50-vorlage.png`;
+  const zweite = `${SMOKE_FOLDER}/w50-zweite.png`;
+  const P = `app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]`;
+  await cdp.evaluate(`
+    for (const d of [${JSON.stringify(SMOKE_FOLDER)}, ${JSON.stringify(ordner)}]) if (!app.vault.getAbstractFileByPath(d)) await app.vault.createFolder(d);
+    for (const [name, g] of Object.entries(${JSON.stringify(dateien)})) await app.vault.create(${JSON.stringify(ordner)} + "/" + name, JSON.stringify(g));
+    const bin = Uint8Array.from(atob(${JSON.stringify(grauesPng(256, 160))}), (c) => c.charCodeAt(0));
+    for (const n of [${JSON.stringify(vorlage)}, ${JSON.stringify(zweite)}]) await app.vault.createBinary(n, bin.buffer.slice(0));
+    const p = ${P};
+    p.settings.endpoint = ${JSON.stringify(comfyEndpoint)};
+    p.settings.comfyWorkflowFolder = ${JSON.stringify(ordner)};
+    p.settings.comfyWorkflowSelection = { ...p.settings.comfyWorkflowSelection, txt2img: "a-sdxl-base.api.json" };
+    p.settings.outputFolder = ${JSON.stringify(SMOKE_FOLDER)};
+    await p.saveSettings();
+    if (p.settings.engine !== "comfy") await p.setEngine("comfy");
+    await p.activateView();
+    p.state.comfyTask = "txt2img"; p.state.initImage = null; p.state.initCrop = null;
+    await p.checkServer(); await p.loadComfyLibrary(); p.refreshViews();
+    document.querySelector('.okit-hub-tab[data-tab="generate"]')?.click();
+    return true;
+  `);
+  await pause(800);
+
+  const aufgabe = async (task: string): Promise<void> => { await klick(cdp, `document.querySelector('.lig-comfy-task-ctrl button[data-value="${task}"]')`); await pause(400); };
+  const schalterJs = `
+    const c = document.querySelector(".lig-comfy-task-ctrl");
+    if (!c) return null;
+    const panel = c.closest(".lig-panel");
+    const pr = panel.getBoundingClientRect();
+    const knoepfe = [...c.querySelectorAll("button")].map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent.trim(), aussen: r.right > pr.right + 1 || r.left < pr.left - 1, abgeschnitten: b.scrollWidth > b.clientWidth + 1, h: Math.round(r.height), sichtbar: r.width > 0 }; });
+    return { panel: Math.round(pr.width), schalter: Math.round(c.getBoundingClientRect().width), panelUeberlauf: panel.scrollWidth - panel.clientWidth, knoepfe };
+  `;
+  interface Schalter { panel: number; schalter: number; panelUeberlauf: number; knoepfe: { t: string; aussen: boolean; abgeschnitten: boolean; h: number; sichtbar: boolean }[] }
+  const schalterGut = (z: Schalter | null): boolean => z !== null && z.knoepfe.length === 5 && z.panelUeberlauf <= 1 && z.knoepfe.every((k) => k.sichtbar && !k.aussen && !k.abgeschnitten);
+
+  const breiteWar = await cdp.evaluate<number>(`const s = app.workspace.rightSplit; const w = s.containerEl.getBoundingClientRect().width; s.setSize(250); await new Promise((r) => setTimeout(r, 600)); return Math.round(w);`);
+  const z61 = await cdp.evaluate<Schalter | null>(schalterJs);
+  await bild("w50-schalter-schmal");
+  record(N61, schalterGut(z61) && (z61?.panel ?? 999) <= 320, JSON.stringify(z61));
+  // Breit genug für alle fünf Aufgaben: die folgenden Punkte klicken „Referenzen“ und prüfen nicht den Überlauf (das tun 61 und 67).
+  void breiteWar;
+  await cdp.evaluate(`app.workspace.rightSplit.setSize(480); return true;`);
+  await pause(600);
+
+  const setzeVorlage = (): Promise<boolean> => cdp.evaluate<boolean>(`await ${P}.setInitImage(app.vault.getAbstractFileByPath(${JSON.stringify(vorlage)})); return true;`);
+  await aufgabe("inpaint");
+  await setzeVorlage();
+  await pause(600);
+  const gekl = await klick(cdp, `document.querySelector(".lig-mask-paint")`);
+  await pause(1000);
+  const z62 = await cdp.evaluate<{ breite: number; fenster: number; leiste: string; drawpad: boolean; knoepfe: number } | null>(`
+    const m = document.querySelector(".modal.okit-sketch-modal");
+    if (!m) return null;
+    const bar = m.querySelector(".okit-sketch-toolbar");
+    return { breite: Math.round(m.getBoundingClientRect().width), fenster: innerWidth, leiste: bar ? getComputedStyle(bar).display : "", drawpad: !!app.plugins.plugins["drawpad"], knoepfe: m.querySelectorAll(".okit-sketch-btn").length };
+  `);
+  await bild("w50-maske-malen");
+  record(N62, gekl && z62 !== null && !z62.drawpad && z62.leiste === "flex" && z62.breite >= z62.fenster * 0.9, `geklickt ${gekl} · ${JSON.stringify(z62)}`);
+  if (z62 !== null) {
+    await klick(cdp, `document.querySelector(".okit-sketch-modal button.mod-warning")`);
+    await pause(600);
+    // Das Kit fragt vor dem Verwerfen nach: ohne Antwort läge der Dialog über allen folgenden Klicks.
+    await cdp.evaluate(`const m = [...document.querySelectorAll(".modal-container .modal")].at(-1); const b = m && [...m.querySelectorAll(".modal-button-container button")].find((x) => /discard/i.test(x.textContent || "")); if (b) b.click(); return true;`);
+    await pause(600);
+    const offen = await cdp.evaluate<number>(`return document.querySelectorAll(".modal-container").length;`);
+    if (offen > 0) throw new Error(`Nach dem Skizzenfenster ist noch ein Dialog offen (${offen})`);
+  }
+
+  await aufgabe("references");
+  await setzeVorlage();
+  await pause(600);
+  const zeilen = (): Promise<{ label: string; pfad: string; bild: boolean; entfernen: boolean }[]> => cdp.evaluate(`
+    return [...document.querySelectorAll(".lig-reference-row")].map((r) => ({ label: r.querySelector(".lig-label").textContent.trim(), pfad: r.querySelector(".lig-init-path").textContent.trim(), bild: !!r.querySelector("img"), entfernen: !!r.querySelector(".lig-reference-remove") }));
+  `);
+  const leer = await zeilen();
+  await klick(cdp, `document.querySelector(".lig-reference-row .lig-reference-pick")`);
+  await pause(600);
+  await cdp.send("Input.insertText", { text: "w50-zweite" });
+  await pause(500);
+  const enter = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 };
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", ...enter });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...enter });
+  await pause(900);
+  const belegt = await zeilen();
+  await bild("w50-referenzen");
+  await klick(cdp, `document.querySelector(".lig-reference-remove")`);
+  await pause(600);
+  const danach = await zeilen();
+  record(N63, leer.length === 2 && leer.every((z) => !z.bild && !z.entfernen) && belegt[0]?.pfad === zweite && belegt[0].bild && belegt[0].entfernen && danach.length === 2 && !danach[0]!.bild && !danach[0]!.entfernen,
+    `leer ${JSON.stringify(leer)} · belegt ${JSON.stringify(belegt[0])} · nach Entfernen ${JSON.stringify(danach[0])}`);
+
+  await aufgabe("txt2img");
+  const neg = (file: string): Promise<{ gesperrt: boolean; hinweis: string | null; sichtbar: boolean }> => cdp.evaluate(`
+    const sel = document.querySelector(".lig-comfy-workflow");
+    sel.value = ${JSON.stringify(file)}; sel.dispatchEvent(new Event("change"));
+    await new Promise((r) => setTimeout(r, 600));
+    const h = document.querySelector(".lig-negative-hint");
+    const i = document.querySelector("textarea.lig-negative, input.lig-negative, .lig-negative");
+    return { gesperrt: i.disabled, hinweis: h && h.getClientRects().length ? h.textContent.trim() : null, sichtbar: i.getClientRects().length > 0 };
+  `);
+  const gesperrt = await neg("b-ohne-negativ.api.json");
+  await bild("w50-negativ-gesperrt");
+  const offen = await neg("a-sdxl-base.api.json");
+  record(N65, gesperrt.sichtbar && gesperrt.gesperrt && (gesperrt.hinweis ?? "").length > 0 && !offen.gesperrt && offen.hinweis === null, `ohne Textknoten ${JSON.stringify(gesperrt)} · mit ${JSON.stringify(offen)}`);
+
+  const vorDate = await cdp.evaluate<string | null>(`return ${P}.state.image?.params.date ?? null;`);
+  await cdp.evaluate(`const p = ${P}; p.state.prompt = "a paper boat"; p.refreshViews(); return true;`);
+  const lauf = await klickeUndWarte(cdp, 60_000, vorDate);
+  const notiz = `${SMOKE_FOLDER}/w50-einfuegen.md`;
+  await cdp.evaluate(`
+    const f = await app.vault.create(${JSON.stringify(notiz)}, "Alpha MARKIERT Omega\\n");
+    const l = app.workspace.getLeaf("tab");
+    await l.openFile(f, { state: { mode: "source" } });
+    app.workspace.setActiveLeaf(l, { focus: true });
+    l.view.editor.setSelection({ line: 0, ch: 6 }, { line: 0, ch: 14 });
+    return true;
+  `);
+  await pause(500);
+  // Das Panel wertet „gibt es einen Editor“ nur beim Neuzeichnen aus: gemeldet wird der Knopf vor dem Anstoß, gemessen wird das Einfügen danach.
+  const insertKnopf = `[...document.querySelectorAll(".lig-actions button")].find((b) => b.textContent.trim() === ${JSON.stringify(t("generate.button.insert"))})`;
+  const gesperrtVorher = await cdp.evaluate<boolean>(`return ${insertKnopf}.disabled;`);
+  await cdp.evaluate(`${P}.refreshViews(); return true;`);
+  await pause(300);
+  const einfg = await klick(cdp, `[...document.querySelectorAll(".lig-actions button")].find((b) => b.textContent.trim() === ${JSON.stringify(t("generate.button.insert"))})`);
+  await pause(1500);
+  const text = await cdp.evaluate<string>(`const l = app.workspace.getLeavesOfType("markdown").find((x) => x.view.file?.path === ${JSON.stringify(notiz)}); return l.view.editor.getValue();`);
+  record(N66, (lauf?.width ?? -1) > 0 && einfg && text.startsWith("Alpha MARKIERT") && text.includes("![[") && text.includes("Omega"), `Lauf ${JSON.stringify(lauf)} · Knopf nach Öffnen der Notiz gesperrt ${gesperrtVorher} (danach neu gezeichnet) · geklickt ${einfg} · Notiz ${JSON.stringify(text)}`);
+
+  const serverHinweis = async (): Promise<string | null> => {
+    await cdp.evaluate(`const p = ${P}; p.settings.endpoint = ${JSON.stringify(serverEndpoint)}; await p.saveSettings(); await p.setEngine("server"); await p.activateView(); await p.setInitImage(app.vault.getAbstractFileByPath(${JSON.stringify(vorlage)})); p.refreshViews(); document.querySelector('.okit-hub-tab[data-tab="generate"]')?.click(); return true;`);
+    await pause(900);
+    return cdp.evaluate<string | null>(`const e = document.querySelector(".lig-comfy-only"); return e && e.getClientRects().length ? e.textContent.trim() : null;`);
+  };
+  const en = await serverHinweis();
+  await bild("w50-server-hinweis-en");
+  record(N64, en !== null && /need ComfyUI mode/.test(en), JSON.stringify(en));
+
+  const anhaengen = async (): Promise<Cdp> => {
+    const neu = await attachTo("workspace", port, vault);
+    if (!neu) throw new Error("nach dem Neuladen kein Hauptfenster");
+    await requireVisible(neu);
+    return neu;
+  };
+  cdp = await mobilEin(cdp, anhaengen);
+  await cdp.evaluate(`
+    for (let i = 0; i < 40 && !${P}; i++) await new Promise((r) => setTimeout(r, 250));
+    const p = ${P};
+    p.settings.endpoint = ${JSON.stringify(comfyEndpoint)}; await p.saveSettings(); await p.setEngine("comfy");
+    await p.activateView(); p.state.comfyTask = "txt2img"; await p.checkServer(); await p.loadComfyLibrary(); p.refreshViews();
+    app.workspace.rightSplit.expand();
+    document.querySelector('.okit-hub-tab[data-tab="generate"]')?.click();
+    return true;
+  `);
+  await pause(1200);
+  const z67 = await cdp.evaluate<Schalter | null>(schalterJs);
+  await bild("w50-schalter-mobil");
+  record(N67, schalterGut(z67), JSON.stringify(z67));
+
+  // Deutsch: die Sprache wird beim Laden gelesen, `mobilAus` lädt die App neu.
+  await cdp.evaluate(`window.localStorage.setItem("language", "de"); return true;`);
+  await mobilAus(cdp);
+  try { cdp.close(); } catch { /* Kontext schon weg */ }
+  await pause(3000);
+  cdp = await anhaengen();
+  await cdp.evaluate(`location.reload(); return true;`).catch(() => undefined);
+  try { cdp.close(); } catch { /* Kontext schon weg */ }
+  await pause(5000);
+  cdp = await anhaengen();
+  await cdp.evaluate(`for (let i = 0; i < 40 && !${P}; i++) await new Promise((r) => setTimeout(r, 250)); return true;`);
+  const de = await serverHinweis();
+  await bild("w50-server-hinweis-de");
+  record(N68, de !== null && /ComfyUI-Modus|ComfyUI/.test(de) && !/need ComfyUI/.test(de), JSON.stringify(de));
+  await cdp.evaluate(`window.localStorage.setItem("language", "en"); return true;`);
+  return cdp;
+}
+
 function manifestVersion(pfad: string): string | null {
   if (!existsSync(pfad)) return null;
   try {
@@ -3921,7 +4152,7 @@ async function main(): Promise<void> {
   console.log(`GUI-Smoke — Obsidian auf Port ${port}`);
   // `attachTo` unterscheidet Haupt- und Einstellungen-Fenster an der Sache (nur das
   // Hauptfenster trägt einen Workspace), nicht am lokalisierten Titel.
-  const cdp = await attachTo("workspace", port, vault);
+  let cdp = (await attachTo("workspace", port, vault))!;
   if (!cdp) {
     throw new Error(
       `Kein Obsidian-Hauptfenster auf Port ${port}` +
@@ -4848,6 +5079,9 @@ async function main(): Promise<void> {
 
     // --- 60. Escape im echten Auswahldialog -----------------------------------
     await runPickCancelCheck(cdp);
+
+    // --- 61–68. Welle 50 -------------------------------------------------------
+    cdp = await runW50Checks(cdp, port, vault, comfyEndpoint, endpoint);
   } finally {
     // Aufräumen darf nie am Ergebnis hängen: auch ein abgebrochener Lauf gibt den Vault
     // so zurück, wie er ihn vorgefunden hat.
