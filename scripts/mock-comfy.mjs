@@ -3,7 +3,8 @@
 // Konsumenten (epub-exporter), diese Datei hat keinen und darf frei geformt werden).
 //
 // Kennt die vier Endpunkte, die ComfyClient (Kit-App, `vendor/kit-app/local-image-generator/core/comfy/client.ts`) nutzt:
-//   GET  /system_stats     -> 200 { system: {} }                      (Verbindungstest)
+//   GET  /system_stats     -> 200 { system: { ram_total, ram_free }, devices: [...] }  (Verbindungstest, Speicherzeile)
+//   POST /free             -> 200 ohne Koerper wie ComfyUI; Zaehler `free`, Koerper in .mock-comfy-counts.json (`free`)
 //   POST /prompt           -> { prompt_id: "p1" }                     (Workflow einreichen)
 //   GET  /history/p1       -> beim ERSTEN Aufruf NACH einem /prompt {} (noch am Rechnen),
 //                              danach der Erfolgs-Eintrag mit einem images-Verweis
@@ -48,7 +49,7 @@ const PIXEL_PNG = Buffer.from(
   "base64",
 );
 
-const counts = { system_stats: 0, prompt: 0, history: 0, view: 0, ws_open: 0, ws_refused: 0, ws_progress: 0, upload: 0 };
+const counts = { system_stats: 0, free: 0, prompt: 0, history: 0, view: 0, ws_open: 0, ws_refused: 0, ws_progress: 0, upload: 0 };
 
 // --- PNG beliebiger Groesse (grau, RGB) — fuer Bearbeiten- und Hochskalieren-Ergebnisse.
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
@@ -137,7 +138,16 @@ let lastGraph = null;
 // beim ersten Poll schon fertig ist (der Client pollt genau dafuer in einer Schleife).
 let pending = false;
 
-const persist = () => writeFileSync(COUNTS_FILE, JSON.stringify({ counts, graph: lastGraph, ws, task: lastTask, upload: lastUpload }));
+// Koerper der letzten /free-Anfrage.
+let lastFree = null;
+// Speicherwerte wie von ComfyUI gemeldet (Bytes).
+const GIB = 1024 ** 3;
+const SYSTEM_STATS = {
+  system: { ram_total: 32 * GIB, ram_free: 12 * GIB },
+  devices: [{ name: "mock gpu", type: "mps", vram_total: 16 * GIB, vram_free: 6 * GIB }],
+};
+
+const persist = () => writeFileSync(COUNTS_FILE, JSON.stringify({ counts, graph: lastGraph, ws, task: lastTask, upload: lastUpload, free: lastFree }));
 const json = (res, status, body) => {
   res.writeHead(status, { "content-type": "application/json" });
   res.end(JSON.stringify(body));
@@ -181,7 +191,26 @@ const server = http
     if (path === "/system_stats") {
       counts.system_stats++;
       persist();
-      return json(res, 200, { system: {} });
+      return json(res, 200, SYSTEM_STATS);
+    }
+
+    if (path === "/free" && req.method === "POST") {
+      let body = "";
+      req.on("data", (c) => {
+        body += c;
+      });
+      req.on("end", () => {
+        counts.free++;
+        try {
+          lastFree = JSON.parse(body);
+        } catch {
+          lastFree = null;
+        }
+        persist();
+        res.writeHead(200);
+        res.end();
+      });
+      return;
     }
 
     if (path === "/prompt" && req.method === "POST") {

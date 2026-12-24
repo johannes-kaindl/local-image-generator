@@ -189,7 +189,7 @@ const PUNKTE = [
   "58. ComfyUI: Kontextmenü an Bilddatei und eingebettetem Bild bietet Bearbeiten/Hochskalieren, der Klick setzt Aufgabe und Vorlage",
   "59. ComfyUI: die Einstellungsseite zeigt das Feld Workflow-Ordner mit dem gespeicherten Wert",
   "60. Escape im echten Auswahldialog („Vorlage wählen“) liefert den Abbruch: das Versprechen löst mit null auf, die Vorlage bleibt",
-  "61. Aufgaben-Schalter mit fünf Aufgaben in schmaler Seitenleiste ohne Überlauf",
+  "61. Aufgaben-Schalter mit sieben Aufgaben in schmaler Seitenleiste ohne Überlauf",
   "62. „Maske malen…“ öffnet das Skizzenfenster ohne DrawPad",
   "63. Referenz-Zeilen lassen sich belegen und wieder leeren",
   "64. Server-Modus sagt, dass Masken und Referenzen dort nicht gehen (Englisch)",
@@ -197,6 +197,12 @@ const PUNKTE = [
   "66. Bild einfügen behält den markierten Text",
   "67. Aufgaben-Schalter mit emulateMobile ohne Überlauf",
   "68. Server-Modus-Hinweis auf Deutsch",
+  "69. Variante (img2img): Lauf mit Denoise-Regler, Vorlage geht in den Latent",
+  "70. Skizze (ControlNet Canny): Lauf mit hochgeladener Vorlage",
+  "71. Inpaint: gemalte Maske, Lauf",
+  "72. Referenzen: Lauf mit zwei Bildern",
+  "73. Speicherzeile steht im Panel; Schalter aus: kein /free",
+  "74. Schalter „Modelle entladen“ an: nach dem Lauf genau ein /free",
 ] as const;
 
 /** Klick-Modus des Laufs (`--halten <ms>`, `--klick-gegenprobe`); Default 0 ms ohne Gegenprobe (Welle 21). */
@@ -3886,7 +3892,7 @@ const W50 = PUNKTE.slice(PUNKTE.findIndex((n) => n.startsWith("61.")));
 /** Welle 50: neue Bedienteile des ComfyUI-Modus, Server-Hinweis, Einfügen, schmale Leiste und Mobil. Läuft zuletzt: `emulateMobile` und der Sprachwechsel laden die App neu, die Verbindung wird ersetzt. */
 async function runW50Checks(start: Cdp, port: number, vault: string | undefined, comfyEndpoint: string, serverEndpoint: string): Promise<Cdp> {
   let cdp = start;
-  const [N61, N62, N63, N64, N65, N66, N67, N68] = W50 as unknown as string[];
+  const [N61, N62, N63, N64, N65, N66, N67, N68] = W50 as unknown as [string, string, string, string, string, string, string, string];
   const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
   const bilder = parseArgs(process.argv.slice(2)).value("bilder");
   const bild = async (name: string): Promise<void> => {
@@ -3922,7 +3928,24 @@ async function runW50Checks(start: Cdp, port: number, vault: string | undefined,
   multi.inputs["images.image2"] = ["92", 0];
 
   const ordner = `${SMOKE_FOLDER}/w50-flows`;
+  const vaeRef = vae;
+  // Variante (img2img): Vorlage über VAEEncode in den Latent, denoise unter 1.
+  const variante = lese("sdxl-base.api.json");
+  delete variante[(variante[sampler]!.inputs.latent_image as [string, number])[0]];
+  variante["91"] = { class_type: "LoadImage", inputs: { image: "PLACEHOLDER.png" } };
+  variante["93"] = { class_type: "VAEEncode", inputs: { pixels: ["91", 0], vae: vaeRef } };
+  variante[sampler]!.inputs.latent_image = ["93", 0];
+  variante[sampler]!.inputs.denoise = 0.55;
+  // Skizze (ControlNet Canny): leerer Latent, Vorlage über Canny in den Apply-Knoten.
+  const skizze = lese("sdxl-base.api.json");
+  skizze["91"] = { class_type: "LoadImage", inputs: { image: "PLACEHOLDER.png" } };
+  skizze["95"] = { class_type: "Canny", inputs: { image: ["91", 0], low_threshold: 0.4, high_threshold: 0.8 } };
+  skizze["96"] = { class_type: "ControlNetLoader", inputs: { control_net_name: "canny.safetensors" } };
+  skizze["97"] = { class_type: "ControlNetApplyAdvanced", inputs: { positive: skizze[sampler]!.inputs.positive, negative: skizze[sampler]!.inputs.negative, control_net: ["96", 0], image: ["95", 0], strength: 0.8, start_percent: 0, end_percent: 1 } };
+  skizze[sampler]!.inputs.positive = ["97", 0];
+  skizze[sampler]!.inputs.negative = ["97", 1];
   const dateien = {
+    "g-variante.api.json": variante, "h-skizze.api.json": skizze,
     "a-sdxl-base.api.json": basis, "b-ohne-negativ.api.json": ohneNeg, "c-inpaint.api.json": maske, "d-referenzen.api.json": refs,
     "e-edit.api.json": lese("flux3-klein-edit.api.json"), "f-upscale.api.json": lese("upscale-4x-ultrasharp.api.json"),
   };
@@ -3959,7 +3982,7 @@ async function runW50Checks(start: Cdp, port: number, vault: string | undefined,
     return { panel: Math.round(pr.width), schalter: Math.round(c.getBoundingClientRect().width), panelUeberlauf: panel.scrollWidth - panel.clientWidth, knoepfe };
   `;
   interface Schalter { panel: number; schalter: number; panelUeberlauf: number; knoepfe: { t: string; aussen: boolean; abgeschnitten: boolean; h: number; sichtbar: boolean }[] }
-  const schalterGut = (z: Schalter | null): boolean => z !== null && z.knoepfe.length === 5 && z.panelUeberlauf <= 1 && z.knoepfe.every((k) => k.sichtbar && !k.aussen && !k.abgeschnitten);
+  const schalterGut = (z: Schalter | null): boolean => z !== null && z.knoepfe.length === 7 && z.panelUeberlauf <= 1 && z.knoepfe.every((k) => k.sichtbar && !k.aussen && !k.abgeschnitten);
 
   const breiteWar = await cdp.evaluate<number>(`const s = app.workspace.rightSplit; const w = s.containerEl.getBoundingClientRect().width; s.setSize(250); await new Promise((r) => setTimeout(r, 600)); return Math.round(w);`);
   const z61 = await cdp.evaluate<Schalter | null>(schalterJs);
@@ -4053,6 +4076,89 @@ async function runW50Checks(start: Cdp, port: number, vault: string | undefined,
   await pause(1500);
   const text = await cdp.evaluate<string>(`const l = app.workspace.getLeavesOfType("markdown").find((x) => x.view.file?.path === ${JSON.stringify(notiz)}); return l.view.editor.getValue();`);
   record(N66, (lauf?.width ?? -1) > 0 && einfg && text.startsWith("Alpha MARKIERT") && text.includes("![[") && text.includes("Omega"), `Lauf ${JSON.stringify(lauf)} · Knopf nach Öffnen der Notiz gesperrt ${gesperrtVorher} (danach neu gezeichnet) · geklickt ${einfg} · Notiz ${JSON.stringify(text)}`);
+
+  // Punkte 69–74: je Aufgabe ein echter Lauf gegen den Mock, Speicherzeile, Schalter „entladen“.
+  const [N69, N70, N71, N72, N73, N74] = (W50 as unknown as string[]).slice(8) as [string, string, string, string, string, string];
+  const mockDatei = (): { counts: Record<string, number>; graph: Record<string, { class_type?: string; inputs?: Record<string, unknown> }> | null; upload?: { name: string; bytes: number } | null; free?: unknown } =>
+    JSON.parse(readFileSync(join(process.cwd(), ".mock-comfy-counts.json"), "utf8"));
+  const lauf1 = async (prompt: string): Promise<{ task?: string; workflow?: string; width: number; height: number; date: string } | null> => {
+    const vorher = await cdp.evaluate<string | null>(`return ${P}.state.image?.params.date ?? null;`);
+    await cdp.evaluate(`const p = ${P}; p.state.prompt = ${JSON.stringify(prompt)}; p.refreshViews(); document.querySelector('.okit-hub-tab[data-tab="generate"]')?.click(); return true;`);
+    await pause(400);
+    return klickeUndWarte(cdp, 60_000, vorher);
+  };
+  const knoten = (klasse: string): number => Object.values(mockDatei().graph ?? {}).filter((n) => n.class_type === klasse).length;
+  const samplerWert = (feld: string): unknown => Object.values(mockDatei().graph ?? {}).find((n) => n.class_type === "KSampler")?.inputs?.[feld];
+  const reglerSichtbar = (): Promise<{ regler: string | null; speicher: string | null }> => cdp.evaluate(`
+    const d = document.querySelector("input.lig-denoise"); const m = document.querySelector(".lig-comfy-memory");
+    return { regler: d && d.getClientRects().length ? d.value : null, speicher: m && m.getClientRects().length ? m.textContent.trim() : null };
+  `);
+  await cdp.evaluate(`const p = ${P}; p.settings.comfyFreeAfterRun = false; await p.saveSettings(); return true;`);
+
+  await aufgabe("img2img");
+  await setzeVorlage();
+  await pause(600);
+  const ui69 = await reglerSichtbar();
+  await bild("w50-variante");
+  const l69 = await lauf1("a paper boat at night");
+  record(N69, (l69?.width ?? -1) > 0 && knoten("VAEEncode") === 1 && samplerWert("denoise") === 0.55 && ui69.regler !== null, `Lauf ${JSON.stringify(l69)} · Regler ${ui69.regler} · denoise empfangen ${String(samplerWert("denoise"))} · VAEEncode ${knoten("VAEEncode")}`);
+
+  await aufgabe("controlnet-canny");
+  await setzeVorlage();
+  await pause(600);
+  await bild("w50-skizze");
+  const l70 = await lauf1("a lighthouse sketch");
+  record(N70, (l70?.width ?? -1) > 0 && knoten("Canny") === 1 && knoten("ControlNetApplyAdvanced") === 1 && mockDatei().upload !== null, `Lauf ${JSON.stringify(l70)} · Canny ${knoten("Canny")} · Apply ${knoten("ControlNetApplyAdvanced")} · Upload ${JSON.stringify(mockDatei().upload)}`);
+
+  await aufgabe("inpaint");
+  await setzeVorlage();
+  await pause(600);
+  await klick(cdp, `document.querySelector(".lig-mask-paint")`);
+  await pause(1200);
+  const flaeche = await cdp.evaluate<{ x: number; y: number; w: number; h: number } | null>(`
+    const c = [...document.querySelectorAll(".okit-sketch-modal canvas")].at(-1);
+    if (!c) return null;
+    const r = c.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height };
+  `);
+  if (flaeche !== null) {
+    await ziehe(cdp, { x: flaeche.x + flaeche.w * 0.3, y: flaeche.y + flaeche.h * 0.5 }, { x: flaeche.x + flaeche.w * 0.7, y: flaeche.y + flaeche.h * 0.5 });
+    await pause(400);
+    await bild("w50-maske-gemalt");
+    await klick(cdp, `document.querySelector(".okit-sketch-modal button.mod-cta")`);
+    await pause(1200);
+  }
+  const maskeDa = await cdp.evaluate<boolean>(`return ${P}.state.mask !== null;`);
+  await bild("w50-inpaint");
+  const l71 = await lauf1("a red door");
+  record(N71, flaeche !== null && maskeDa && (l71?.width ?? -1) > 0 && knoten("LoadImageMask") === 1, `Fläche ${JSON.stringify(flaeche)} · Maske ${maskeDa} · Lauf ${JSON.stringify(l71)}`);
+
+  await aufgabe("references");
+  await setzeVorlage();
+  await pause(600);
+  await klick(cdp, `document.querySelector(".lig-reference-row .lig-reference-pick")`);
+  await pause(600);
+  await cdp.send("Input.insertText", { text: "w50-zweite" });
+  await pause(500);
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", ...enter });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...enter });
+  await pause(900);
+  const uploadVorher = mockDatei().counts.upload ?? 0;
+  const l72 = await lauf1("combine both");
+  const uploads72 = (mockDatei().counts.upload ?? 0) - uploadVorher;
+  record(N72, (l72?.width ?? -1) > 0 && uploads72 >= 2 && knoten("LoadImage") >= 2, `Lauf ${JSON.stringify(l72)} · Uploads ${uploads72} · LoadImage ${knoten("LoadImage")}`);
+
+  const ui73 = await reglerSichtbar();
+  await bild("w50-speicherzeile");
+  const free0 = mockDatei().counts.free ?? 0;
+  record(N73, ui73.speicher !== null && /\d/.test(ui73.speicher) && free0 === 0, `Zeile ${JSON.stringify(ui73.speicher)} · /free bei Schalter aus ${free0}`);
+
+  await cdp.evaluate(`const p = ${P}; p.settings.comfyFreeAfterRun = true; await p.saveSettings(); return true;`);
+  await aufgabe("txt2img");
+  const l74 = await lauf1("a paper boat again");
+  await pause(2500);
+  const free1 = mockDatei().counts.free ?? 0;
+  record(N74, (l74?.width ?? -1) > 0 && free1 === 1, `Lauf ${JSON.stringify(l74)} · /free ${free1} · Körper ${JSON.stringify(mockDatei().free)}`);
+  await cdp.evaluate(`const p = ${P}; p.settings.comfyFreeAfterRun = false; await p.saveSettings(); return true;`);
 
   const serverHinweis = async (): Promise<string | null> => {
     await cdp.evaluate(`const p = ${P}; p.settings.endpoint = ${JSON.stringify(serverEndpoint)}; await p.saveSettings(); await p.setEngine("server"); await p.activateView(); await p.setInitImage(app.vault.getAbstractFileByPath(${JSON.stringify(vorlage)})); p.refreshViews(); document.querySelector('.okit-hub-tab[data-tab="generate"]')?.click(); return true;`);
