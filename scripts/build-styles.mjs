@@ -9,6 +9,11 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = "src/vendor/kit-app/local-image-generator/styles.ts";
 const KIT = "src/vendor/kit-obsidian";
 const SOURCES = [
+  [`${KIT}/dropdown-measure.ts`, "DROPDOWN_MEASURE_CSS"],
+  [`${KIT}/collapsible.ts`, "COLLAPSIBLE_CSS"],
+  [`${KIT}/endpoint-list.ts`, "ENDPOINT_LIST_CSS"],
+  [`${KIT}/request-section.ts`, "REQUEST_SECTION_CSS"],
+  [`${KIT}/confirm.ts`, "MODAL_TITLE_CSS"],
   [APP, "LOCAL_IMAGE_GENERATOR_CSS"],
   [`${KIT}/hub.ts`, "HUB_CSS"],
   [APP, "LOCAL_IMAGE_GENERATOR_PANEL_CSS"],
@@ -30,7 +35,7 @@ const SOURCES = [
 
 export function buildStyles() {
   const blocks = SOURCES.map(([file, name]) => {
-    const m = new RegExp(`export const ${name}(?::\\s*string)? = \`([^\`]*)\``).exec(readFileSync(join(ROOT, file), "utf8"));
+    const m = new RegExp(`export const ${name}(?::\\s*string)? = (?:[A-Z_]+ \\+ )*\`([^\`]*)\``).exec(readFileSync(join(ROOT, file), "utf8"));
     if (!m) throw new Error(`${name} fehlt in ${file}`);
     return `/* ── ${name} (${file}) ── */\n${m[1].trim()}`;
   });
