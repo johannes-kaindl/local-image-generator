@@ -205,6 +205,7 @@ const PUNKTE = [
   "74. Schalter „Modelle entladen“ an: nach dem Lauf genau ein /free",
   "75. Einfügen und dabei die Notiz wechseln, Zielnotiz auch im zweiten Bereich offen: kein Text geht verloren, kein Link fehlt ohne Meldung",
   "76. Einfügen und dabei die Notiz wechseln, Ausgangsnotiz auch im zweiten Bereich offen: kein Text geht verloren",
+  "77. Bild einfügen in eine Tabellenzelle: der Link steht in der Zelle, auch auf der Platte, die Tabelle behält ihre Zeilen",
 ] as const;
 
 /** Klick-Modus des Laufs (`--halten <ms>`, `--klick-gegenprobe`); Default 0 ms ohne Gegenprobe (Welle 21). */
@@ -4078,6 +4079,24 @@ async function runW50Checks(start: Cdp, port: number, vault: string | undefined,
   await pause(1500);
   const text = await cdp.evaluate<string>(`const l = app.workspace.getLeavesOfType("markdown").find((x) => x.view.file?.path === ${JSON.stringify(notiz)}); return l.view.editor.getValue();`);
   record(N66, (lauf?.width ?? -1) > 0 && einfg && text.startsWith("Alpha MARKIERT") && text.includes("![[") && text.includes("Omega"), `Lauf ${JSON.stringify(lauf)} · Knopf nach Öffnen der Notiz gesperrt ${gesperrtVorher} (danach neu gezeichnet) · geklickt ${einfg} · Notiz ${JSON.stringify(text)}`);
+
+  // Punkt 77 (obsidian-kit 0.169.0, `inline`): im Quellmodus, weil Live Preview eine Tabelle als eigenen Editor zeichnet.
+  const N77 = (W50 as unknown as string[])[16]!;
+  const tabelle = `${SMOKE_FOLDER}/w50-tabelle.md`;
+  await cdp.evaluate(`
+    const f = await app.vault.create(${JSON.stringify(tabelle)}, "| A | B |\\n| --- | --- |\\n| eins |  |\\n| zwei | drei |\\n");
+    const l = app.workspace.getLeaf("tab");
+    await l.openFile(f, { state: { mode: "source", source: true } });
+    app.workspace.setActiveLeaf(l, { focus: true });
+    l.view.editor.setCursor({ line: 2, ch: 9 });
+    ${P}.refreshViews();
+    return true;
+  `);
+  await pause(500);
+  const einfg77 = await klick(cdp, insertKnopf);
+  const platte77 = await warteBis(() => cdp.evaluate<string | null>(`const x = await app.vault.adapter.read(${JSON.stringify(tabelle)}); return x.includes("![[") ? x : null;`), (x) => x !== null, 10_000, "warte auf den Link in der Tabelle").catch(() => null);
+  const zeilen77 = (platte77 ?? "").trimEnd().split("\n");
+  record(N77, einfg77 && zeilen77.length === 4 && /^\| eins \|.*!\[\[.+\]\].*\|$/.test((zeilen77[2] ?? "").trimEnd()) && zeilen77[3] === "| zwei | drei |", `geklickt ${einfg77} · Datei ${JSON.stringify(platte77)}`);
 
   // Punkte 75 und 76 (Review-Urteil 51, bild-1 und bild-7): Notizwechsel zu zwölf Zeitpunkten um das Speichern des Bildes. Auf schneller Platte ist das Fenster zu kurz zum
   // Treffen, deshalb dauert jeder Dateizugriff 60 ms länger. Verzögert wird `adapter.fsPromises`: Obsidian ruft es INNERHALB seiner Warteschlange, die Reihenfolge bleibt also echt.
