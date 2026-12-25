@@ -4264,8 +4264,13 @@ async function runW50Checks(start: Cdp, port: number, vault: string | undefined,
   record(N64, en !== null && /need ComfyUI mode/.test(en), JSON.stringify(en));
 
   const anhaengen = async (): Promise<Cdp> => {
-    const neu = await attachTo("workspace", port, vault);
-    if (!neu) throw new Error("nach dem Neuladen kein Hauptfenster");
+    // Unter Last lädt Obsidian länger neu als die festen vier Sekunden in `mobilEin` (gemessen 2026-12-25, Last 38): suchen, bis es da ist.
+    let neu: Cdp | null = null;
+    for (const bis = Date.now() + 40_000; !neu && Date.now() < bis;) {
+      neu = await attachTo("workspace", port, vault).catch(() => null);
+      if (!neu) await pause(1000);
+    }
+    if (!neu) throw new Error("nach dem Neuladen 40 s lang kein Hauptfenster");
     await requireVisible(neu);
     return neu;
   };
