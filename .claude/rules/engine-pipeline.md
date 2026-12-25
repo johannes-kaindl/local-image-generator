@@ -2,7 +2,7 @@
 paths:
   - "src/vendor/kit-app/local-image-generator/core/engine.ts"
   - "src/vendor/kit-app/local-image-generator/core/engine-sdxl.ts"
-  - "src/vendor/kit-app/local-image-generator/core/engine-errors.ts"
+  - "src/vendor/kit/oom-error.ts"
   - "src/vendor/kit-app/local-image-generator/core/pipeline/**"
   - "src/vendor/kit-app/local-image-generator/core/generation.ts"
 ---
