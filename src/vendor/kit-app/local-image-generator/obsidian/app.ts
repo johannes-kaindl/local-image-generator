@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.168.0, src/apps/local-image-generator/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/local-image-generator/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Verdrahtung des Local Image Generators: EIN registerView, Command + Ribbon, Host-Implementierung fuer die
 // View. Aus local-image-generator@0.25.0 `src/main.ts` gehoben (Welle 42); die Plugin-Klasse ist hier ein Ablauf-Objekt, das
 // das Plugin bekommt. Thin Client — keine In-Process-Engine mehr: generate() spricht je Modus mit einem Backend.
@@ -1702,7 +1702,7 @@ export class LocalImageGeneratorApp {
       if (!(await noteSettled(this.app, target.view, target.file)) || target.view.file !== target.file) return withoutLink("noteChanged");
       if (target.view.getMode() !== "source") return withoutLink("reading");
       try {
-        insertAtCursor(target.view, `![[${file.path}]]`);
+        insertAtCursor(target.view, `![[${file.path}]]`, { inline: true });
       } catch (e) {
         new Notice(fenceRefusal(e, getLang() === "de" ? INSERT_STRINGS_DE : INSERT_STRINGS_EN) ?? errorMessage(e));
       }

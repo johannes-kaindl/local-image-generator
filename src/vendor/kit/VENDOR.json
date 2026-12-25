@@ -7,8 +7,8 @@
   "code_kit_version": "0.6.0",
   "code_kit_sha": "918ed85",
   "code_kit_vendored": "endpoint_config.ts, model-choice.ts",
-  "obsidian_kit_version": "0.168.0",
-  "obsidian_kit_sha": "80a98d1",
+  "obsidian_kit_version": "0.169.0",
+  "obsidian_kit_sha": "2ca6f17",
   "obsidian_kit_vendored": "filename-sanitizer-source.ts, frontmatter.ts, image-gen-provider.ts, link-target.ts, vault-path.ts, output-target.ts, shared-settings.ts, drawpad-provider.ts, block-writer.ts, describe-provider.ts, image-generation-api.ts, note-edit.ts, ocr-provider.ts, plugin-id.ts, pseudonymizer-source.ts, tasknotes-provider.ts, tasknotes-source.ts, tool-provider.ts, vault-crews-source.ts, vault-write-guard.ts, visible-path.ts, endpoint-origin.ts, image-server-reply.ts, note-fields.ts, endpoint-source.ts, endpoint-secret-hook.ts",
   "license": "AGPL-3.0-or-later"
 }

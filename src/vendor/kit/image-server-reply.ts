@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.168.0, src/pure/image-server-reply.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/pure/image-server-reply.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Welche Art Bildserver hat geantwortet? Ein Status 200 genügt dafür nicht: manche Server (LM Studio) beantworten jeden Pfad damit und schreiben `{ "error": … }` in den Inhalt.
 // Herkunft: local-image-generator (Welle 50). Kein DOM, kein `obsidian`-Import.
 

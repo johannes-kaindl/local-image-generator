@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.168.0, src/apps/local-image-generator/obsidian/legacy-cache.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/local-image-generator/obsidian/legacy-cache.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { deleteLegacyCache as kitDeleteLegacyCache, hasLegacyCache as kitHasLegacyCache, type CacheStorageLike } from "../../../kit/asset-store";
 
 // Aufräumer für den 0.x-In-Process-Cache: die SD-Turbo-Gewichte (~2,5 GB) liegen
