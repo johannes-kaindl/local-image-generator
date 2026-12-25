@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.166.0, src/apps/local-image-generator/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.168.0, src/apps/local-image-generator/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Verdrahtung des Local Image Generators: EIN registerView, Command + Ribbon, Host-Implementierung fuer die
 // View. Aus local-image-generator@0.25.0 `src/main.ts` gehoben (Welle 42); die Plugin-Klasse ist hier ein Ablauf-Objekt, das
 // das Plugin bekommt. Thin Client — keine In-Process-Engine mehr: generate() spricht je Modus mit einem Backend.
@@ -39,12 +39,13 @@ import {
   type ApiSaveResult,
   type ImageGenerationApi,
 } from "../core/plugin-api";
+import { isComfyStats, isSdapiOptions } from "../../../kit/image-server-reply";
 import { parseOptionsModel, ProgressPoller, A1111Client, statusUrlFor, type ImageBackend } from "../core/txt2img";
 import { resolveImageEndpoint, type EndpointRole } from "../core/resolve-endpoint";
-import { findEndpointManager } from "../../../kit-obsidian/endpoint-source";
+import { findEndpointManager, onEndpointManagerChanged } from "../../../kit-obsidian/endpoint-source";
 import { managerErrorText, resolveLlmConnectionStrings } from "../../../kit-obsidian/llm-connection-strings";
 import { getLang } from "../../../kit/i18n";
-import { formatBytes, partialDownloadLabel, type EngineState, type GenParams, type PanelState, type ServerState } from "../core/viewmodel";
+import { formatBytes, partialDownloadLabel, serverStartable, type EngineState, type GenParams, type PanelState, type ServerState } from "../core/viewmodel";
 import { confirmAction } from "../../../kit-obsidian/confirm";
 import { cliState, imageCliActions } from "./cli";
 import { registerCliActions } from "../../../kit-obsidian/cli-actions";
@@ -86,6 +87,7 @@ import { openPluginSettings } from "../../../kit-obsidian/plugin-settings";
 import { watchFolder } from "../../../kit-obsidian/watch-folder";
 import { mainMarkdownView } from "../../../kit-obsidian/main-markdown-view";
 import { fenceRefusal, insertAtCursor, INSERT_STRINGS_DE, INSERT_STRINGS_EN } from "../../../kit-obsidian/insert-at-cursor";
+import { noteSettled } from "../../../kit-obsidian/note-settled";
 
 /** Fristen der Serveranfragen: große Bilder auf langsamen Servern dauern Minuten (die Frist ist nur die Notbremse), die Erreichbarkeitsprobe 3 s. */
 const RENDER_TIMEOUT_MS = 30 * 60_000;
@@ -126,6 +128,15 @@ const FULL_CROP: Crop = { x: 0, y: 0, w: 1, h: 1 };
 
 export class LocalImageGeneratorApp {
   private readonly resolutions: Partial<Record<EndpointRole, EndpointSourceResult>> = {};
+  /** Fuer welche Adresse `state.server` „ok“ sagt; nur dorthin geht ein Lauf ohne neue Probe. */
+  private verified: { role: EndpointRole; url: string } | null = null;
+  /** Zaehlt Pruefungen und Zielsuchen, `latestSearch` ist die zuletzt begonnene (`searchServer`). */
+  private serverSeq = 0;
+  private latestSearch: Promise<void> = Promise.resolve();
+  /** Der Fehlerzustand eines Laufs, der gar nicht erst startete. */
+  private failedStart: PanelState["run"] | null = null;
+  /** Der Manager hat waehrend eines Laufs eine Aenderung gemeldet. */
+  private managerChanged = false;
   settings: LigSettings = DEFAULT_SETTINGS;
   private settingTab!: LigSettingTab;
   // Wird in onunload gesetzt. Die runGeneration()-Polling-Callbacks und der Post-await-Block
@@ -204,7 +215,8 @@ export class LocalImageGeneratorApp {
 
   /** data.json kam von außen (Sync): derselbe Prüfweg wie beim Start; abhängige Zustände und der Einstellungs-Tab ziehen nach. */
   async reloadSettings(data: Record<string, unknown>): Promise<void> {
-    const { engine, builtinModel, endpoint } = this.settings;
+    const { engine, builtinModel } = this.settings;
+    const target = this.targetSettings();
     this.readSettings(data);
     // Ein laufender Lauf behält seine GPU-Sitzung; sonst wird sie wie beim Umschalten freigegeben.
     if ((engine !== this.settings.engine || builtinModel !== this.settings.builtinModel) && !this.isBusy()) {
@@ -214,9 +226,15 @@ export class LocalImageGeneratorApp {
       await e?.dispose();
       await this.refreshEngineState();
     }
-    if (endpoint !== this.settings.endpoint || engine !== this.settings.engine) await this.checkServer();
+    if (target !== this.targetSettings()) await this.checkServer();
     this.refreshViews();
     this.settingTab.update();
+  }
+
+  /** Alles in den Einstellungen, wovon abhaengt, wohin ein Lauf geht: Modus, Adresse und die gespeicherten Endpunkt-Wahlen. */
+  private targetSettings(): string {
+    const { engine, endpoint, serverEndpointChoice, comfyEndpointChoice } = this.settings;
+    return JSON.stringify([engine, endpoint, serverEndpointChoice, comfyEndpointChoice]);
   }
 
   async load(): Promise<void> {
@@ -439,6 +457,15 @@ export class LocalImageGeneratorApp {
       if (file instanceof TFile) this.addImageMenuItems(menu, file);
     }));
 
+    // Der Manager kann nach diesem Plugin laden, ausgehen oder einen Endpunkt umschalten: Panel und `api.status()` ziehen nach.
+    // Waehrend eines Laufs erst an dessen Ende, die Anzeige gehoert so lange dem Lauf.
+    this.plugin.register(onEndpointManagerChanged(this.app, () => {
+      const { engine } = this.settings;
+      if ((engine !== "server" && engine !== "comfy") || this.unloaded) return;
+      if (this.isBusy()) this.managerChanged = true;
+      else void this.checkServer();
+    }));
+
     // Cache-Migration VOR dem ersten isComplete()-Blick:
     // Die Cache-Schluessel sind seit 2026-08-24 modell-spezifisch qualifiziert — eine Bestands-
     // installation traegt ihre ~2,5 GB SD-Turbo noch unter dem alten, flachen Schluessel.
@@ -533,7 +560,9 @@ export class LocalImageGeneratorApp {
     }
     const s = this.state.server;
     if (s.kind === "ok") return { ready: true };
-    if (s.kind === "unconfigured") return { ready: false, reason: "not-configured" };
+    // Mit `why` ist ein Endpunkt vorgesehen und faellt gerade aus. Kommt er wieder, meldet der Manager das nicht: nur bei
+    // `unreachable` fragt ein Konsument neu (`recheck`), `not-configured` sperrte ihn, bis jemand im Panel klickt.
+    if (s.kind === "unconfigured" && s.why === undefined) return { ready: false, reason: "not-configured" };
     return { ready: false, reason: "unreachable" };
   }
 
@@ -944,16 +973,26 @@ export class LocalImageGeneratorApp {
    *  Dieselbe Groessenordnung fuer beide Server-Wege, damit ein langer Lauf nicht davon
    *  abhaengt, welches Backend ihn faehrt.
    *
-   *  `url` kommt vom Aufrufer (resolveEndpointFor("comfy")) statt hier erneut aufgeloest
-   *  zu werden — ein Lauf braucht GENAU EINE Aufloesung, nicht eine je Backend-Baustein. */
-  private makeComfyClient(url: string, onProgress: (p: ComfyProgress) => void, job: ComfyJob | null): ComfyClient {
+   *  `url` kommt vom Aufrufer (`runTarget`) statt hier erneut aufgeloest
+   *  zu werden — ein Lauf braucht GENAU EINE Aufloesung, nicht eine je Backend-Baustein.
+   *
+   *  `onAccepted`: ComfyUI hat den Auftrag angenommen (`/prompt` mit Kennung) — erst dann sind die Modelle dieses Laufs im Spiel. */
+  private makeComfyClient(url: string, onProgress: (p: ComfyProgress) => void, onAccepted: () => void, job: ComfyJob | null): ComfyClient {
     // Erzeugen braucht den txt2img-Workflow im Konstruktor; Bearbeiten und Hochskalieren bekommen ihren Workflow am
     // Aufruf (`runEdit`/`runUpscale`), der Konstruktor-Graph bleibt dann leer und wird nie gesendet.
     const w = job === null ? this.comfyWorkflow("txt2img") : null;
-    if (job === null && w === null) throw new Error("kein brauchbarer Workflow");
+    if (job === null && w === null) throw new Error(t("comfy.task.none", t("workflow.role.txt2img")));
+    const transport = obsidianComfyTransport();
     // clientId + onProgress schalten den Fortschritts-Socket ein (Welle 24); er ist optional,
     // ohne ihn zaehlt die Statuszeile Sekunden.
-    return new ComfyClient(url, w?.json ?? "", obsidianComfyTransport(), {
+    return new ComfyClient(url, w?.json ?? "", {
+      ...transport,
+      postJson: async (to, body) => {
+        const reply = await transport.postJson(to, body);
+        if (to.endsWith("/prompt") && reply.status === 200 && typeof (reply.json as { prompt_id?: unknown } | null)?.prompt_id === "string") onAccepted();
+        return reply;
+      },
+    }, {
       timeoutMs: 1_800_000,
       clientId: activeWindow.crypto.randomUUID(),
       uploadPrefix: "lig",
@@ -992,33 +1031,93 @@ export class LocalImageGeneratorApp {
     return this.settings.engine === "comfy" ? "comfy" : "server";
   }
 
-  /** Endpunkt fuer die aktuelle Rolle aufloesen. OHNE Manager exakt das Bestandsverhalten:
-   *  `settings.endpoint`, ungeprueft — ein Ping hier wuerde eine Generierung verhindern,
-   *  die heute (ohne "Verbindung testen" geklickt) trotzdem funktioniert. MIT Manager
-   *  entscheidet der Kit-Vertrag `resolveEndpointSource` allein, OHNE stillen Ruckfall auf
-   *  das geteilte lokale Feld — dieselbe Regel wie bei yijing-oracle/lingotuner: eine
-   *  Fehlermeldung soll auf die Manager-Einstellungen zeigen, nicht auf die dann
-   *  irrelevante lokale Liste. */
-  private async resolveEndpointFor(role: EndpointRole): Promise<{ url: string | null; why?: string }> {
+  /** Endpunkt fuer die aktuelle Rolle aufloesen. OHNE Manager und ohne gespeicherte Wahl exakt das
+   *  Bestandsverhalten: `settings.endpoint`, ungeprueft. Sonst entscheidet der Kit-Vertrag
+   *  `resolveEndpointSource` allein, OHNE stillen Ruckfall auf das geteilte lokale Feld — dieselbe
+   *  Regel wie bei yijing-oracle/lingotuner: eine Fehlermeldung soll auf die Manager-Einstellungen
+   *  zeigen, nicht auf die dann irrelevante lokale Liste. Das gilt auch, wenn der Manager fehlt
+   *  (`strictChoice`): eine Wahl geht nie an die lokale Adresse.
+   *  `why` steht nur ohne `url` und nur auf dem Manager-Weg: der Grund, warum es kein Ziel gibt.
+   *  Eine ueberholte Suche (`newest`) hinterlaesst keine Aufloesung. */
+  private async resolveEndpointFor(role: EndpointRole, newest: () => boolean): Promise<{ url: string | null; why?: string }> {
     const manager = findEndpointManager(this.app);
-    if (!manager) return { url: this.settings.endpoint.trim() || null };
     const choice = role === "comfy" ? this.settings.comfyEndpointChoice : this.settings.serverEndpointChoice;
-    const ping = async (cfg: { url: string }): Promise<boolean> => {
-      try {
-        const r = await requestJsonOrThrow({ url: statusUrlFor(this.settings.engine, cfg.url) }, { timeoutMs: PROBE_TIMEOUT_MS });
-        return r.status === 200;
-      } catch {
-        return false;
-      }
-    };
+    if (!manager && !choice.endpointId) {
+      delete this.resolutions[role];
+      return { url: this.settings.endpoint.trim() || null };
+    }
+    const ping = async (cfg: { url: string }): Promise<boolean> => (await this.probeServer(role, cfg.url)).kind === "ok";
     const r = await resolveImageEndpoint(role, choice, this.settings.endpoint, manager, ping);
-    this.resolutions[role] = r;
-    // `strictChoice`: fällt der gewählte Endpunkt aus, nennt die Meldung den Grund des Managers statt „nicht erreichbar“.
-    const why = r.config === null && r.reason !== undefined && r.reason !== "no-endpoint" ? managerErrorText(resolveLlmConnectionStrings({ lang: getLang() }), r.reason) : undefined;
-    return { url: r.config?.url ?? null, ...(why !== undefined ? { why } : {}) };
+    if (newest()) this.resolutions[role] = r;
+    if (r.config !== null) return { url: r.config.url };
+    const strings = resolveLlmConnectionStrings({ lang: getLang() });
+    const why = manager === null ? strings.endpointSource.choiceNoManager : undefined;
+    return { url: null, why: why ?? managerErrorText(strings, r.reason ?? "no-endpoint") };
   }
 
-  /** Die letzte Auflösung über den Manager je Rolle (`null` vor der ersten und ohne Manager) — für das Warnzeichen der Einstellungsseite. */
+  /** Antwortet unter `url` ein Server der Art, die `role` braucht? Eine Statusanfrage, wirft nie. */
+  private async probeServer(role: EndpointRole, url: string): Promise<ServerState> {
+    try {
+      const r = await requestJsonOrThrow({ url: statusUrlFor(role, url) }, { timeoutMs: PROBE_TIMEOUT_MS });
+      if (r.status === 200 && (role === "server" ? isSdapiOptions(r.json) : isComfyStats(r.json))) {
+        // ComfyUI liefert in /system_stats keinen Modellnamen — das Modell steht im
+        // Workflow. `modelName: null` ist die richtige Aussage; die UI zeigt dann
+        // "(im Server gewählt)", was hier woertlich stimmt.
+        return { kind: "ok", modelName: role === "comfy" ? null : parseOptionsModel(r.json) };
+      }
+    } catch { /* keine Antwort: unerreichbar */ }
+    return { kind: "unreachable" };
+  }
+
+  private setServer(server: ServerState, at: { role: EndpointRole; url: string } | null): void {
+    this.state.server = server;
+    this.verified = server.kind === "ok" ? at : null;
+    if (server.kind !== "ok") this.state.comfyMemory = null;
+  }
+
+  /** Pruefung (`checkServer`) und Zielsuche (`runTarget`) schreiben denselben Zustand, und eine tote Adresse haelt sie
+   *  Sekunden auf: die zuletzt begonnene gewinnt, wie bei `libraryLoadSeq`. `newest()` sagt, ob es noch diese ist. */
+  private searchServer<T>(search: (newest: () => boolean) => Promise<T>): Promise<T> {
+    const seq = ++this.serverSeq;
+    // Erst nach `latestSearch` beginnen: Meldet der Manager schon waehrend der Frage nach dem Endpunkt „geaendert“, setzt die
+    // innere Pruefung `latestSearch` zuletzt; andersherum wartete `newestServer` auf sich selbst.
+    const running = Promise.resolve().then(() => search(() => seq === this.serverSeq));
+    this.latestSearch = running.then(() => {}, () => {});
+    return running;
+  }
+
+  /** Was eine ueberholte Pruefung zurueckgibt: das Ergebnis der neueren. Testknopf und CLI bekaemen sonst „checking“. */
+  private async newestServer(): Promise<ServerState> {
+    let awaited: Promise<void> | null = null;
+    while (awaited !== this.latestSearch) {
+      awaited = this.latestSearch;
+      await awaited;
+    }
+    return this.state.server;
+  }
+
+  /** Wohin ein Server- oder ComfyUI-Lauf geht: GENAU EINE Aufloesung fuer den ganzen Lauf, Backend-Bau und
+   *  Fortschritts-Poller teilen sich die Adresse. „Automatisch“ kann seit der letzten Pruefung woanders landen, auch bei
+   *  einer anderen Server-Art; dann wird vor der ersten Anfrage nachgesehen, damit weder Vorlage noch Prompt dort ankommt.
+   *  `model` ist das Modell, das der Server dabei nannte. Eine neuere Pruefung nimmt dem Lauf das Ziel nicht, nur die Anzeige. */
+  private runTarget(role: EndpointRole): Promise<{ url: string; model: string | null } | { url: null; message: string }> {
+    return this.searchServer(async (newest) => {
+      const { url, why } = await this.resolveEndpointFor(role, newest);
+      if (this.unloaded) return { url: null, message: "plugin unloaded" };
+      if (url === null) {
+        if (newest()) this.setServer({ kind: "unconfigured", ...(why !== undefined ? { why } : {}) }, null);
+        return { url, message: why ?? t(role === "comfy" ? "status.noComfyEndpoint" : "status.noEndpoint") };
+      }
+      const known = this.state.server;
+      if (known.kind === "ok" && this.verified?.role === role && this.verified.url === url) return { url, model: known.modelName };
+      const probed = await this.probeServer(role, url);
+      if (this.unloaded) return { url: null, message: "plugin unloaded" };
+      if (newest()) this.setServer(probed, { role, url });
+      return probed.kind === "ok" ? { url, model: probed.modelName } : { url: null, message: t(role === "comfy" ? "status.notComfy" : "notice.serverFail") };
+    });
+  }
+
+  /** Die letzte Auflösung über den Manager je Rolle (`null` vor der ersten und ohne Manager und Wahl) — für das Warnzeichen der Einstellungsseite und den Grund am CLI. */
   endpointResolution(role: EndpointRole): EndpointSourceResult | null {
     return this.resolutions[role] ?? null;
   }
@@ -1051,30 +1150,32 @@ export class LocalImageGeneratorApp {
    *  Gibt den resultierenden ServerState zurück, damit der Settings-Tab-Test-Button
    *  das Ergebnis direkt für seine Notice auswerten kann, ohne einen eigenen Zugriff auf
    *  den (privaten) Plugin-State zu brauchen. */
-  async checkServer(): Promise<ServerState> {
-    const ep = (await this.resolveEndpointFor(this.endpointRole())).url;
+  checkServer(): Promise<ServerState> {
+    this.managerChanged = false;
+    return this.searchServer((newest) => this.probeAndShow(newest));
+  }
+
+  private async probeAndShow(newest: () => boolean): Promise<ServerState> {
+    const role = this.endpointRole();
+    const { url: ep, why } = await this.resolveEndpointFor(role, newest);
+    if (this.unloaded) return this.state.server; // Plugin entladen → keine späten State-Mutationen mehr
+    if (!newest()) return this.newestServer();
+    // Ein Fehlstart sagt nur, warum der Server beim Klick nichts taugte: ab hier spricht der frische Serverzustand.
+    // Der Fehler eines Laufs, der gerechnet hat, bleibt stehen.
+    if (this.failedStart !== null && this.state.run === this.failedStart) this.state.run = { kind: "idle" };
     if (ep === null) {
-      this.state.server = { kind: "unconfigured" };
+      this.setServer({ kind: "unconfigured", ...(why !== undefined ? { why } : {}) }, null);
       this.refreshViews();
       return this.state.server;
     }
     this.state.server = { kind: "checking" };
     this.refreshViews();
-    try {
-      const r = await requestJsonOrThrow({ url: statusUrlFor(this.settings.engine, ep) }, { timeoutMs: PROBE_TIMEOUT_MS });
-      if (this.unloaded) return this.state.server; // Plugin entladen → keine späten State-Mutationen mehr
-      // ComfyUI liefert in /system_stats keinen Modellnamen — das Modell steht im
-      // Workflow. `modelName: null` ist die richtige Aussage; die UI zeigt dann
-      // "(im Server gewählt)", was hier woertlich stimmt.
-      this.state.server = r.status === 200
-        ? { kind: "ok", modelName: this.settings.engine === "comfy" ? null : parseOptionsModel(r.json) }
-        : { kind: "unreachable" };
-    } catch {
-      if (this.unloaded) return this.state.server;
-      this.state.server = { kind: "unreachable" };
-    }
+    const probed = await this.probeServer(role, ep);
+    if (this.unloaded) return this.state.server;
+    if (!newest()) return this.newestServer();
+    this.setServer(probed, { role, url: ep });
     // Nur anzeigen, nicht warten: die Antwort auf den Verbindungstest steht schon fest.
-    if (this.settings.engine === "comfy" && this.state.server.kind === "ok") void this.refreshComfyMemory(ep);
+    if (role === "comfy" && probed.kind === "ok") void this.refreshComfyMemory(ep);
     else this.state.comfyMemory = null;
     this.refreshViews();
     return this.state.server;
@@ -1196,27 +1297,6 @@ export class LocalImageGeneratorApp {
     const engine = this.settings.engine;
     const builtin = engine === "builtin";
     const playground = engine === "playground";
-    // GENAU EINE Aufloesung fuer den ganzen Lauf — Backend-Bau UND Fortschritts-Poller
-    // (weiter unten) teilen sich diese eine URL, statt je einen eigenen Manager-Zugriff
-    // zu machen. Ohne Manager ist das exakt `settings.endpoint`, wie vor der Aenderung.
-    // playground hat KEINEN Endpunkt — `resolveEndpointFor` wuerde hier ins Leere fragen
-    // (kein `EndpointRole` fuer die Bruecke), deshalb derselbe Ausschluss wie bei builtin.
-    const endpoint = builtin || playground ? null : await this.resolveEndpointFor(this.endpointRole());
-    const endpointUrl = endpoint?.url ?? null;
-    if (!builtin && !playground && endpointUrl === null) {
-      return { ok: false, message: endpoint?.why ?? t("notice.serverFail") };
-    }
-    // Non-null bewiesen durch die Rueckkehr oben: `!builtin && !playground && endpointUrl
-    // === null` ist ausgeschlossen, TypeScript kann diese Korrelation zwischen zwei
-    // Variablen aber nicht verfolgen (kein direkter Typ-Guard auf `endpointUrl` allein).
-    let comfyProgress: (p: ComfyProgress) => void = () => {};
-    const backend: ImageBackend = builtin
-      ? this.ensureLocalEngine()
-      : playground
-        ? this.makePlaygroundBackend()
-        : engine === "comfy"
-          ? this.makeComfyClient(endpointUrl!, (p) => comfyProgress(p), opts?.comfyJob ?? null)
-          : new A1111Client(endpointUrl!, (url, body) => requestJsonOrThrow({ url, method: "POST", body }, { timeoutMs: RENDER_TIMEOUT_MS }));
     const external = opts?.external === true;
     // `phase` ist die WAHRE Phase und steuert den Kontrollfluss unten (Poller/Timer); im
     // Fremdlauf faellt state.run (die ANGEZEIGTE Phase) fuer die gesamte Laufzeit auf
@@ -1233,8 +1313,29 @@ export class LocalImageGeneratorApp {
       if (r.kind === "generating") genPct = r.pct;
       this.state.run = external ? { kind: "external", pct: r.kind === "generating" ? r.pct : null } : r;
     };
+    // VOR der ersten Wartezeit: das Aufloesen kann Sekunden dauern, und ein zweiter Klick in dieser Zeit startete sonst einen zweiten Lauf.
     setRun({ kind: "contacting" });
     this.refreshViews();
+    let endpointUrl: string | null = null;
+    if (!builtin && !playground) {
+      // Auch ein Wurf endet als Fehler: `contacting` steht schon, und bliebe es stehen, waere Erzeugen bis zum Neuladen gesperrt.
+      const target = await this.runTarget(engine === "comfy" ? "comfy" : "server").catch((e: unknown) => ({ url: null, message: errorMessage(e) }));
+      if (target.url === null) {
+        // Nichts gesendet. Der eigene Klick bekommt den Grund zu sehen, ein Fremdlauf meldet ihn selbst (siehe `catch` unten).
+        if (!this.unloaded) {
+          this.failedStart = external ? null : { kind: "error", message: target.message };
+          this.state.run = this.failedStart ?? { kind: "idle" };
+          this.refreshViews();
+          if (this.managerChanged) void this.checkServer();
+        }
+        return { ok: false, message: target.message };
+      }
+      endpointUrl = target.url;
+      // Der Server kann seit der Haertung ein anderer sein, das Rezept nennt das Modell, das wirklich rechnet.
+      if (engine === "server") params.model = target.model ?? "unknown";
+    }
+    let comfyProgress: (p: ComfyProgress) => void = () => {};
+    let accepted = false;
     // ComfyUI-Balken: der Fortschritts-Socket (ComfyClient) meldet value/max; ohne Socket
     // bleibt pct null und die Zeile zaehlt Sekunden. Nach dem Ende des Laufs (`phase` done)
     // und nach dem Entladen des Plugins schreibt er nichts mehr.
@@ -1298,6 +1399,14 @@ export class LocalImageGeneratorApp {
       });
     }, 1000);
     try {
+      const backend: ImageBackend = builtin
+        ? this.ensureLocalEngine()
+        : playground
+          ? this.makePlaygroundBackend()
+          // Non-null bewiesen durch die Rueckkehr oben; TypeScript verfolgt die Korrelation zwischen `engine` und `endpointUrl` nicht.
+          : engine === "comfy"
+            ? this.makeComfyClient(endpointUrl!, (p) => comfyProgress(p), () => { accepted = true; }, opts?.comfyJob ?? null)
+            : new A1111Client(endpointUrl!, (url, body) => requestJsonOrThrow({ url, method: "POST", body }, { timeoutMs: RENDER_TIMEOUT_MS }));
       // Server: das Plugin bringt die Vorlage VOR dem Absenden auf genau width×height (Ausschnitt oder ganzes Bild,
       // Cover) — Draw Things lehnt abweichende Maße mit 422 ab, und sonst entschiede der Server selbst, welchen Teil
       // des Bildes er rechnet. ComfyUI/Playground (falls sie je img2img koennen): nur der Ausschnitt. builtin schneidet beim Dekodieren.
@@ -1379,9 +1488,12 @@ export class LocalImageGeneratorApp {
       // ein fremdes onProgress fest (bei einem API-Lauf), die niemand mehr braucht. Der naechste
       // Lauf ueberschreibt onPhase ohnehin selbst; das hier schliesst nur die Luecke dazwischen.
       if (builtin && this.localEngine) this.localEngine.onPhase = undefined;
-      // Auch nach einem Fehlschlag: die Modelle liegen dann trotzdem im Speicher. Wartet nicht auf das Ergebnis.
-      if (engine === "comfy" && !this.unloaded && endpointUrl !== null) void this.afterComfyRun(endpointUrl);
+      // Auch nach einem Fehlschlag auf dem Server: die Modelle liegen dann trotzdem im Speicher. Hat ComfyUI den Auftrag nie
+      // angenommen, gehoeren die geladenen Modelle jemand anderem. Wartet nicht auf das Ergebnis.
+      if (accepted && !this.unloaded && endpointUrl !== null) void this.afterComfyRun(endpointUrl);
       if (!this.unloaded) this.refreshViews();
+      // Nachholen, was der Manager waehrend des Laufs gemeldet hat; nach einem Fehler hat der Zweig oben das schon getan.
+      if (this.managerChanged && !this.unloaded) void this.checkServer();
     }
   }
 
@@ -1406,7 +1518,8 @@ export class LocalImageGeneratorApp {
     } catch {
       memory = null;
     }
-    if (this.unloaded) return;
+    // Ist inzwischen eine andere Adresse geprueft oder keine mehr da, gehoert der Wert nicht in die Anzeige.
+    if (this.unloaded || this.verified?.url !== url) return;
     this.state.comfyMemory = memory;
     this.refreshViews();
   }
@@ -1418,14 +1531,14 @@ export class LocalImageGeneratorApp {
     // gleichzeitig lostreten.
     if (this.isBusy()) return;
     const builtin = this.settings.engine === "builtin";
-    // ViewModel gated das bereits — Defensive: server ok bzw. Engine bereit. Im comfy-Modus
+    // ViewModel gated das bereits — Defensive: Server startbar bzw. Engine bereit. Im comfy-Modus
     // reicht ein erreichbarer Server nicht: ohne brauchbaren Workflow gibt es nichts zu senden.
     // playground braucht weder Server noch Engine — nur einen gesetzten Kurzbefehl-Namen.
     const bereit = builtin
       ? this.state.engine.kind === "ready"
       : this.settings.engine === "playground"
         ? this.settings.playgroundShortcutName.trim() !== ""
-        : this.state.server.kind === "ok" && (this.settings.engine !== "comfy" || this.comfyWorkflow(this.state.comfyTask) !== null);
+        : serverStartable(this.state.server) && (this.settings.engine !== "comfy" || this.comfyWorkflow(this.state.comfyTask) !== null);
     if (!bereit) return;
     const comfy = this.settings.engine === "comfy";
     const task: ComfyTask = comfy ? this.state.comfyTask : "txt2img";
@@ -1567,7 +1680,6 @@ export class LocalImageGeneratorApp {
     if (!img) return;
     // Ziel VOR dem Schreiben der Bilddatei festhalten: wechselt die Notiz dazwischen, landete der Embed sonst in einer anderen.
     const target = mode === "insert" ? mainMarkdownView(this.app) : null;
-    const targetPath = target?.file.path;
     let file: TFile;
     try {
       // Aus dem beim Generieren eingefrorenen Zeitstempel ableiten, nicht aus "jetzt":
@@ -1583,10 +1695,14 @@ export class LocalImageGeneratorApp {
 
     if (mode === "insert") {
       // Über den Kit-Baustein: eine Markierung bleibt stehen (eingefügt wird dahinter), Frontmatter und Codeblöcke werden nicht zerschnitten.
-      const still = target?.editor !== undefined && target.file.path === targetPath && target.view.getMode() === "source";
+      // Verglichen wird die Datei im Reiter, nicht ihr Pfad: umbenannt ist es dieselbe Notiz, im selben Reiter gewechselt nicht.
+      // `noteSettled`: ein Wechsel, der gerade läuft, zeigt noch die alte Datei; ein Link kostete dann den Text einer Notiz.
+      const withoutLink = (why: "noNote" | "noteChanged" | "reading"): void => { new Notice(t(`insert.${why}`, file.path)); };
+      if (target === null) return withoutLink("noNote");
+      if (!(await noteSettled(this.app, target.view, target.file)) || target.view.file !== target.file) return withoutLink("noteChanged");
+      if (target.view.getMode() !== "source") return withoutLink("reading");
       try {
-        if (still) insertAtCursor(target.view, `![[${file.path}]]`);
-        else new Notice(t("generate.insertNeedsEditor"));
+        insertAtCursor(target.view, `![[${file.path}]]`);
       } catch (e) {
         new Notice(fenceRefusal(e, getLang() === "de" ? INSERT_STRINGS_DE : INSERT_STRINGS_EN) ?? errorMessage(e));
       }

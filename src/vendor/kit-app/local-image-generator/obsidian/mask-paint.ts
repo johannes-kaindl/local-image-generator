@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.166.0, src/apps/local-image-generator/obsidian/mask-paint.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.168.0, src/apps/local-image-generator/obsidian/mask-paint.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Maske für das Inpainting (DrawPad-Brücke 7): der Nutzer übermalt im Zeichenfenster die Stellen der Vorlage, die neu gezeichnet werden sollen. Daraus wird ein PNG
 // Weiß auf Schwarz in der Größe der Vorlage. Die Striche kommen aus der Skizze (`drawpad/1`), Farbe und Papier werden hier gesetzt — so gilt dasselbe mit DrawPad und mit
 // der Kit-Fläche, unabhängig von der gewählten Stiftfarbe. Nichts wird im Vault abgelegt (`save: false`); die Maske lebt nur im Panel.

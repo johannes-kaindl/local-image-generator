@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.166.0, src/apps/local-image-generator/core/viewmodel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.168.0, src/apps/local-image-generator/core/viewmodel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // State → ViewModel als pure Funktion (UI-STANDARD §6). Die View rendert nur das
 // ViewModel, trifft keine Entscheidungen.
 import { getLang, t } from "../../../kit/i18n";
@@ -18,10 +18,16 @@ import { cropEquals, type Crop } from "../../../kit/crop";
  *  alte GPU-/Modell-Download-Maschine — der Thin-Client kennt nur noch "ist ein Endpunkt
  *  eingetragen, antwortet er, und welches Modell hat er gerade geladen". */
 export type ServerState =
-  | { kind: "unconfigured" }
+  /** `why`: ein Endpunkt des LLM Endpoint Managers ist vorgesehen und liefert nichts, das ist sein Grund. Ohne `why` ist nichts eingerichtet. */
+  | { kind: "unconfigured"; why?: string }
   | { kind: "checking" }
   | { kind: "ok"; modelName: string | null }
   | { kind: "unreachable" };
+
+/** Darf ein Klick auf Erzeugen starten? Auch bei einem ausgefallenen Endpunkt des Managers: der Klick fragt neu und nennt sonst den Grund. */
+export function serverStartable(s: ServerState): boolean {
+  return s.kind === "ok" || (s.kind === "unconfigured" && s.why !== undefined);
+}
 
 /** Zustand der eingebauten Engine — nur im builtin-Modus relevant. Der Weg von
  *  „nichts da" bis „bereit" ist sichtbar gemacht, weil jeder Schritt Minuten dauern kann. */
@@ -343,7 +349,8 @@ function recipeUnchanged(s: PanelState): boolean {
 
 function serverStatus(s: PanelState): PanelViewModel["status"] {
   if (s.run.kind === "error") return { icon: "circle-x", text: t("status.error", s.run.message), cls: "is-error" };
-  if (s.server.kind === "unconfigured") return { icon: "circle-x", text: t("status.noEndpoint"), cls: "is-error" };
+  // Waehrend ein Klick den Endpunkt neu sucht (`contacting`), steht der Lauf da, nicht der alte Grund.
+  if (s.server.kind === "unconfigured" && s.run.kind !== "contacting") return { icon: "circle-x", text: s.server.why ?? t("status.noEndpoint"), cls: "is-error" };
   if (s.server.kind === "checking") return { icon: "loader", text: t("status.serverChecking"), cls: "is-checking" };
   if (s.server.kind === "unreachable") return { icon: "circle-x", text: t("status.serverUnreachable"), cls: "is-error" };
   return runStatus(s);
@@ -381,8 +388,8 @@ function comfyStatus(s: PanelState): PanelViewModel["status"] {
   // Nutzer auf die falsche Fehlersuche: der Server antwortet, er ist nur der falsche.
   // Ein Laufzeitfehler bleibt vorn (wie in serverStatus), sonst verdeckte die
   // Endpunkt-Meldung die konkrete Fehlermeldung des letzten Laufs.
-  if (s.run.kind !== "error") {
-    if (s.server.kind === "unconfigured") return { icon: "circle-x", text: t("status.noComfyEndpoint"), cls: "is-error" };
+  if (s.run.kind !== "error" && s.run.kind !== "contacting") {
+    if (s.server.kind === "unconfigured") return { icon: "circle-x", text: s.server.why ?? t("status.noComfyEndpoint"), cls: "is-error" };
     if (s.server.kind === "unreachable") return { icon: "circle-x", text: t("status.comfyUnreachable"), cls: "is-error" };
   }
   return serverStatus(s);
@@ -422,7 +429,7 @@ function comfyEmpty(s: PanelState, busy: boolean): PanelViewModel["empty"] {
   // ComfyUI-Nutzer an genau der Stelle, an der er Hilfe braucht, zu Draw Things — und nannte
   // ComfyUIs Standard-Port nirgends. CTA und Aktion bleiben dieselben.
   if (s.server.kind === "unconfigured")
-    return { text: t("empty.noComfyServer"), ctaLabel: t("empty.noServerCta"), ctaAction: "settings" };
+    return { text: t(s.server.why !== undefined ? "empty.endpointFailed" : "empty.noComfyServer"), ctaLabel: t("empty.noServerCta"), ctaAction: "settings" };
   if (s.server.kind === "unreachable")
     return { text: t("empty.comfyUnreachable"), ctaLabel: t("empty.unreachableCta"), ctaAction: "recheck" };
   return serverEmpty(s, busy);
@@ -475,7 +482,7 @@ function playgroundEmpty(s: PanelState, busy: boolean): PanelViewModel["empty"] 
 }
 
 function serverEmpty(s: PanelState, busy: boolean): PanelViewModel["empty"] {
-  if (s.server.kind === "unconfigured") return { text: t("empty.noServer"), ctaLabel: t("empty.noServerCta"), ctaAction: "settings" };
+  if (s.server.kind === "unconfigured") return { text: t(s.server.why !== undefined ? "empty.endpointFailed" : "empty.noServer"), ctaLabel: t("empty.noServerCta"), ctaAction: "settings" };
   if (s.server.kind === "unreachable") return { text: t("empty.unreachable"), ctaLabel: t("empty.unreachableCta"), ctaAction: "recheck" };
   if (!s.image && !busy) return { text: t("empty.noImage") };
   return null;
@@ -522,7 +529,7 @@ export function buildViewModel(s: PanelState): PanelViewModel {
     ? s.engine.kind === "ready"
     : playground
       ? s.playgroundShortcutName.trim() !== ""
-      : s.server.kind === "ok" && (!comfy || comfyActive(s) !== null);
+      : serverStartable(s.server) && (!comfy || comfyActive(s) !== null);
   const task: ComfyTask = comfy ? s.comfyTask : "txt2img";
   const caps = backendCapabilities(toBackendContext(s.mode, s.builtinModel, { task, workflow: comfy ? comfyActive(s) : null }));
   // Gesperrt: es gibt einen Erzeugen-Workflow, aber er nimmt keinen Negativ-Prompt.

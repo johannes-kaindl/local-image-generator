@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.166.0, src/apps/local-image-generator/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.168.0, src/apps/local-image-generator/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Plugin-eigene UI-Chrome-Strings (Buttons, Settings, Notices). registerI18n() wird EINMALIG
 // im onload aufgerufen (vor addCommand/addSettingTab/addRibbonIcon/registerView), siehe
 // Vault-Cockpit `_SDD/2026-07-17-i18n-design.md` §2.
@@ -74,6 +74,7 @@ export const LOCAL_IMAGE_GENERATOR_STRINGS_EN: Record<string, string> = {
   // fuehrt dann in die Irre — der Server ist erreichbar, er ist nur der falsche.
   "status.noComfyEndpoint": "No ComfyUI server configured",
   "status.comfyUnreachable": "No ComfyUI at this address (default port 8188, or 8000 in the ComfyUI desktop app) — is it running?",
+  "status.notComfy": "No ComfyUI answered at this address, so nothing was sent. Start ComfyUI, or choose its endpoint in the settings.",
   "workflow.err.json": "The file is not valid JSON.",
   "workflow.err.notAnObject":
     "Not a workflow: expected an object of nodes. Export from ComfyUI with 'Save (API format)', not the normal save.",
@@ -91,8 +92,9 @@ export const LOCAL_IMAGE_GENERATOR_STRINGS_EN: Record<string, string> = {
     "Connect a local image server such as Draw Things (enable its API server) or AUTOMATIC1111 (--api), then enter the endpoint in the settings.",
   "empty.noServerCta": "Open settings",
   "empty.unreachable": "The server did not respond. Is it running and the API enabled?",
+  "empty.endpointFailed": "Nothing is sent until an endpoint works. Check it in the settings.",
   "empty.unreachableCta": "Retry",
-  "workflow.err.ambiguousImage": "Several image inputs found ({0}). Editing fills one LoadImage; several reference images need a prompt node all of them reach, inpainting one LoadImage and one LoadImageMask.",
+  "workflow.err.ambiguousImage": "Several image inputs found ({0}). Editing fills one LoadImage. Several reference images work if all of them reach the sampler and exactly one text node holds the prompt. Inpainting needs one LoadImage and one LoadImageMask.",
   "workflow.err.img2img":
     "The image reaches the sampler through VAEEncode, but the plugin can't run it: the sampler needs a denoise below 1 and no mask.",
   "workflow.err.controlnet": "Unsupported ControlNet shape. One apply node with a Canny edge map of the image and an empty latent is needed.",
@@ -129,13 +131,13 @@ export const LOCAL_IMAGE_GENERATOR_STRINGS_EN: Record<string, string> = {
   "generate.maskSet": "Painted (white is redrawn)",
   "generate.reference": "Reference {0}",
   "generate.referenceNone": "Not chosen",
-  "generate.comfyOnly": "Masks and additional reference images need ComfyUI mode. Draw Things cannot take them.",
+  "generate.comfyOnly": "Masks and additional reference images need ComfyUI mode. Server mode (Draw Things, AUTOMATIC1111, Forge, SD.Next) does not send them.",
   "notice.maskTooLarge": "The template is too large for a mask ({0}×{1}, longest edge at most {2} px). Choose a crop or a smaller image.",
   "notice.maskFailed": "The mask could not be created: {0}",
   "menu.inpaint": "Repaint a region with ComfyUI",
   "menu.references": "Use as first reference in ComfyUI",
-  "workflow.role.inpaint": "Inpaint",
-  "workflow.role.references": "References",
+  "workflow.role.inpaint": "inpaint",
+  "workflow.role.references": "references",
   "workflow.err.maskChannel": "LoadImageMask must read the red, green or blue channel (not alpha).",
   "comfy.task.none": "No valid {0} workflow in the workflow folder",
   "comfy.workflow": "Workflow",
@@ -178,6 +180,10 @@ export const LOCAL_IMAGE_GENERATOR_STRINGS_EN: Record<string, string> = {
 
   "notice.saveFailed": "Save failed: {0}",
   "notice.saved": "Saved: {0}",
+  // „Einfügen“ ohne Link, Wortlaut wie `panel-accept-strings` im Kit.
+  "insert.noNote": "Saved {0}. No note is open, so no link was inserted.",
+  "insert.reading": "Saved {0}. The note is in reading view; no link was inserted.",
+  "insert.noteChanged": "Saved {0}. The active note changed meanwhile; no link was inserted.",
   "notice.noteFailed": "Image saved to {0}, but the note failed: {1}",
 
   "settings.output.heading": "Output",
@@ -239,9 +245,9 @@ export const LOCAL_IMAGE_GENERATOR_STRINGS_EN: Record<string, string> = {
   // 2026-09-17) — je eine Zeile in Server- und Comfy-Modus, mit rollen-eigenem Hinweistext.
   "settings.endpointSource.managed": "Endpoints come from the LLM Endpoint Manager",
   "settings.endpointSource.managedDescServer":
-    "This plugin uses an endpoint configured in the LLM Endpoint Manager plugin (A1111-compatible: Draw Things, AUTOMATIC1111, Forge, SD.Next). Your previously entered endpoint stays saved and is used again if you disable the manager.",
+    "This plugin uses an endpoint configured in the LLM Endpoint Manager plugin (A1111-compatible: Draw Things, AUTOMATIC1111, Forge, SD.Next). With an endpoint chosen here, nothing is sent anywhere else; your previously entered endpoint is used only with “automatic” while the manager is off.",
   "settings.endpointSource.managedDescComfy":
-    "This plugin uses an endpoint configured in the LLM Endpoint Manager plugin (a running ComfyUI server). Your previously entered endpoint stays saved and is used again if you disable the manager.",
+    "This plugin uses an endpoint configured in the LLM Endpoint Manager plugin (a running ComfyUI server). With an endpoint chosen here, nothing is sent anywhere else; your previously entered endpoint is used only with “automatic” while the manager is off.",
   "settings.endpointSource.openManager": "Open manager settings",
   "settings.endpointSource.pickEndpoint": "Endpoint",
   "settings.endpointSource.automatic": "automatic (first reachable)",
@@ -356,6 +362,7 @@ export const LOCAL_IMAGE_GENERATOR_STRINGS_DE: Record<string, string> = {
   "status.workflowMissing": "Workflow-Datei nicht gefunden: {0}",
   "status.noComfyEndpoint": "Kein ComfyUI-Server konfiguriert",
   "status.comfyUnreachable": "Kein ComfyUI unter dieser Adresse (Standard-Port 8188, in der ComfyUI-Desktop-App 8000) — läuft es?",
+  "status.notComfy": "Unter dieser Adresse hat kein ComfyUI geantwortet, deshalb wurde nichts gesendet. Starte ComfyUI oder wähle seinen Endpunkt in den Einstellungen.",
   "workflow.err.json": "Die Datei ist kein gültiges JSON.",
   "workflow.err.notAnObject":
     "Kein Workflow: erwartet wird ein Objekt aus Knoten. In ComfyUI mit „Save (API format)“ exportieren, nicht normal speichern.",
@@ -369,7 +376,7 @@ export const LOCAL_IMAGE_GENERATOR_STRINGS_DE: Record<string, string> = {
     "Der Latent-Knoten trägt kein width/height, das Plugin kann die Größe nicht setzen. Nimm EmptyLatentImage als latent_image des Samplers.",
 
   "empty.noImage": "Prompt eingeben und auf Generieren klicken.",
-  "workflow.err.ambiguousImage": "Mehrere Bild-Eingänge gefunden ({0}). Bearbeiten füllt ein LoadImage; mehrere Referenzbilder brauchen einen Prompt-Knoten, den alle erreichen, Inpainting ein LoadImage und ein LoadImageMask.",
+  "workflow.err.ambiguousImage": "Mehrere Bild-Eingänge gefunden ({0}). Bearbeiten füllt ein LoadImage. Mehrere Referenzbilder gehen, wenn alle den Sampler erreichen und genau ein Text-Knoten den Prompt trägt. Inpainting braucht ein LoadImage und ein LoadImageMask.",
   "workflow.err.img2img":
     "Das Bild kommt über VAEEncode zum Sampler, aber so kann das Plugin es nicht rechnen: Der Sampler braucht einen Denoise unter 1 und keine Maske.",
   "workflow.err.controlnet": "Diese ControlNet-Form geht nicht. Nötig sind ein Apply-Knoten mit Canny-Kanten des Bildes und ein leeres Latent.",
@@ -406,7 +413,7 @@ export const LOCAL_IMAGE_GENERATOR_STRINGS_DE: Record<string, string> = {
   "generate.maskSet": "Gemalt (Weiß wird neu gezeichnet)",
   "generate.reference": "Referenz {0}",
   "generate.referenceNone": "Nicht gewählt",
-  "generate.comfyOnly": "Masken und weitere Referenzbilder gehen nur im ComfyUI-Modus. Draw Things kann sie nicht annehmen.",
+  "generate.comfyOnly": "Masken und weitere Referenzbilder gehen nur im ComfyUI-Modus. Der Server-Modus (Draw Things, AUTOMATIC1111, Forge, SD.Next) überträgt sie nicht.",
   "notice.maskTooLarge": "Die Vorlage ist für eine Maske zu groß ({0}×{1}, längste Kante höchstens {2} px). Wähle einen Ausschnitt oder ein kleineres Bild.",
   "notice.maskFailed": "Die Maske ließ sich nicht erzeugen: {0}",
   "menu.inpaint": "Bereich mit ComfyUI neu zeichnen",
@@ -434,6 +441,7 @@ export const LOCAL_IMAGE_GENERATOR_STRINGS_DE: Record<string, string> = {
     "Verbinde einen lokalen Bildserver wie Draw Things (API-Server aktivieren) oder AUTOMATIC1111 (--api) und trage den Endpunkt in den Einstellungen ein.",
   "empty.noServerCta": "Einstellungen öffnen",
   "empty.unreachable": "Der Server hat nicht geantwortet. Läuft er, und ist die API aktiviert?",
+  "empty.endpointFailed": "Es wird nichts gesendet, bis ein Endpunkt funktioniert. Prüfe ihn in den Einstellungen.",
   "empty.unreachableCta": "Erneut versuchen",
 
   "generate.modelBuiltin": "Modell: {0} (eingebaut)",
@@ -460,6 +468,9 @@ export const LOCAL_IMAGE_GENERATOR_STRINGS_DE: Record<string, string> = {
 
   "notice.saveFailed": "Speichern fehlgeschlagen: {0}",
   "notice.saved": "Gespeichert: {0}",
+  "insert.noNote": "{0} gespeichert. Keine Notiz offen, deshalb kein Link.",
+  "insert.reading": "{0} gespeichert. Die Notiz steht im Lesemodus; kein Link eingefügt.",
+  "insert.noteChanged": "{0} gespeichert. Die aktive Notiz hat inzwischen gewechselt; kein Link eingefügt.",
   "notice.noteFailed": "Bild wurde unter {0} gespeichert, aber die Notiz ist fehlgeschlagen: {1}",
 
   "settings.output.heading": "Ausgabe",
@@ -515,9 +526,9 @@ export const LOCAL_IMAGE_GENERATOR_STRINGS_DE: Record<string, string> = {
   "settings.server.test": "Verbindung testen",
   "settings.endpointSource.managed": "Endpunkte kommen vom LLM Endpoint Manager",
   "settings.endpointSource.managedDescServer":
-    "Dieses Plugin nutzt einen im Plugin LLM Endpoint Manager konfigurierten Endpunkt (A1111-kompatibel: Draw Things, AUTOMATIC1111, Forge, SD.Next). Dein bisher eingetragener Endpunkt bleibt gespeichert und gilt wieder, falls du den Manager deaktivierst.",
+    "Dieses Plugin nutzt einen im Plugin LLM Endpoint Manager konfigurierten Endpunkt (A1111-kompatibel: Draw Things, AUTOMATIC1111, Forge, SD.Next). Ist hier ein Endpunkt gewählt, wird nirgendwo anders hin gesendet; dein bisher eingetragener Endpunkt gilt nur bei „automatisch“ ohne Manager.",
   "settings.endpointSource.managedDescComfy":
-    "Dieses Plugin nutzt einen im Plugin LLM Endpoint Manager konfigurierten Endpunkt (ein laufender ComfyUI-Server). Dein bisher eingetragener Endpunkt bleibt gespeichert und gilt wieder, falls du den Manager deaktivierst.",
+    "Dieses Plugin nutzt einen im Plugin LLM Endpoint Manager konfigurierten Endpunkt (ein laufender ComfyUI-Server). Ist hier ein Endpunkt gewählt, wird nirgendwo anders hin gesendet; dein bisher eingetragener Endpunkt gilt nur bei „automatisch“ ohne Manager.",
   "settings.endpointSource.openManager": "Manager-Einstellungen öffnen",
   "settings.endpointSource.pickEndpoint": "Endpunkt",
   "settings.endpointSource.automatic": "automatisch (erster erreichbarer)",

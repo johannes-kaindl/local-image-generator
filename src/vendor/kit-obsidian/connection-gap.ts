@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.166.0, src/obsidian/connection-gap.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.168.0, src/obsidian/connection-gap.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** connection-gap — was an der Verbindung zum Einrichten fehlt (Spec E4: Warnzeichen in den Einstellungen nur, wo Endpunkt oder Modell fehlt).
  *
  *  Herkunft: lingotuner `settings-tab` (Welle 46), gehoben in Welle 49 für transmute, local-image-generator, protocol-droid und pseudonymizer. */

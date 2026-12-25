@@ -1,4 +1,4 @@
-// vendored from code-kit@0.143.0, src/ts/pure/comfy-extra.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.145.0, src/ts/pure/comfy-extra.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Two ComfyUI tasks that `comfy-workflow` refuses: inpainting with a mask (`LoadImage` + `LoadImageMask`) and editing with several reference images (several
  *  `LoadImage`, also Qwen with the text field `prompt`). Only a file `comfy-workflow` refuses is looked at here: what it accepts stays as it judged it. The run
  *  goes through the public client interface (`uploadImage` per image, then `runEdit` with the prepared graph), no network path of its own. A module of its own

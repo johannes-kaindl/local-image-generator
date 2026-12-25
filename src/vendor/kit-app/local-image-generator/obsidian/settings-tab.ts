@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.166.0, src/apps/local-image-generator/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.168.0, src/apps/local-image-generator/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Settings (UI-STANDARD §5): Server, Ausgabe, Presets, plus ein einmaliger Legacy-Cache-
 // Aufräumer für Bestandsinstallationen.
 //
@@ -26,6 +26,7 @@ import { settingBodyHost } from "../../../kit-obsidian/setting-body-host";
 import { buildModelRow, type ModelRowHandle, type ModelRowState } from "../../../kit-obsidian/model-row";
 import { connectionGap } from "../../../kit-obsidian/connection-gap";
 import { buildEndpointSourceSection, findEndpointManager, type EndpointSourceBaseStrings } from "../../../kit-obsidian/endpoint-source";
+import { resolveLlmConnectionStrings } from "../../../kit-obsidian/llm-connection-strings";
 import { deleteLegacyCache, hasLegacyCache } from "./legacy-cache";
 import { namedListSettingDefinition } from "../../../kit-obsidian/named-list-settings";
 import { installSettingsOverviewRefresh, settingsOverviewDefinitions, type SettingsArea } from "../../../kit-obsidian/settings-overview";
@@ -381,16 +382,18 @@ export class LigSettingTab extends PluginSettingTab {
   /** Endpunkt-Zeile: mit installiertem LLM Endpoint Manager der Kit-Baustein
    *  (buildEndpointSourceSection, Capability "image", eigene ROLLE je Modus — Entscheidung
    *  Johannes 2026-09-17: zwei Rollen am selben Manager statt zwei Settings-Felder); ohne
-   *  Manager exakt das bisherige Textfeld + Test-Knopf (renderServerFallback), das dann auch
-   *  der `renderLocalList`-Callback des Bausteins bleibt — der Baustein ruft ihn nur, wenn ER
-   *  selbst keinen Manager findet, also identisches Verhalten wie vor diesem Umbau. */
+   *  Manager und ohne gespeicherte Wahl exakt das bisherige Textfeld + Test-Knopf
+   *  (renderServerFallback). Mit gespeicherter Wahl und ohne Manager zeigt der Baustein, warum
+   *  nichts gesendet wird, samt Knopf zum Verwerfen; das Textfeld steht dann als eigene Zeile
+   *  darunter (`renderLocalList`), weil `settingBodyHost` die aeussere Zeile leert. */
   private renderServer(setting: Setting): void {
-    const manager = findEndpointManager(this.app);
-    if (!manager) {
+    const role: EndpointRole = this.host.settings.engine === "comfy" ? "comfy" : "server";
+    const choice = (): LigSettings["serverEndpointChoice"] => (role === "comfy" ? this.host.settings.comfyEndpointChoice : this.host.settings.serverEndpointChoice);
+    if (!findEndpointManager(this.app) && !choice().endpointId) {
       this.renderServerFallback(setting);
       return;
     }
-    const role: EndpointRole = this.host.settings.engine === "comfy" ? "comfy" : "server";
+    const { choiceNoManager, discardChoice } = resolveLlmConnectionStrings({ lang: getLang() }).endpointSource;
     const strings: EndpointSourceBaseStrings = {
       managed: t("settings.endpointSource.managed"),
       managedDesc: role === "comfy" ? t("settings.endpointSource.managedDescComfy") : t("settings.endpointSource.managedDescServer"),
@@ -402,6 +405,8 @@ export class LigSettingTab extends PluginSettingTab {
       imported: (r) => t("settings.endpointSource.imported", r.added.length, r.merged.length),
       importFailed: t("settings.endpointSource.importFailed"),
       saveFailed: t("settings.endpointSource.saveFailed"),
+      choiceNoManager,
+      discardChoice,
     };
     // settingBodyHost, NICHT setting.settingEl: die Kit-Sektion haengt mehrere eigene
     // `.setting-item`-Zeilen ein — in setting.settingEl (selbst ein `.setting-item`, per
@@ -415,7 +420,7 @@ export class LigSettingTab extends PluginSettingTab {
       modelRow: false,
       caller: `local-image-generator/${role}`,
       strictChoice: true,
-      choice: () => (role === "comfy" ? this.host.settings.comfyEndpointChoice : this.host.settings.serverEndpointChoice),
+      choice,
       setChoice: async (c) => {
         if (role === "comfy") this.host.settings.comfyEndpointChoice = c;
         else this.host.settings.serverEndpointChoice = c;
@@ -425,7 +430,11 @@ export class LigSettingTab extends PluginSettingTab {
       },
       local: () => localImageEndpoints(this.host.settings.endpoint),
       strings,
-      renderLocalList: () => this.renderServerFallback(setting),
+      renderLocalList: () => this.renderServerFallback(
+        new Setting(host)
+          .setName(t(role === "comfy" ? "settings.comfyServer.name" : "settings.server.name"))
+          .setDesc(t(role === "comfy" ? "settings.comfyServer.desc" : "settings.server.desc")),
+      ),
       rerender: () => this.update(),
     });
     // Keine Modell-Zeile (`modelRow: false` oben): "Der Server bestimmt das Modell ... es waehlt
@@ -456,7 +465,7 @@ export class LigSettingTab extends PluginSettingTab {
         b.setButtonText(t("settings.server.test")).onClick(async () => {
           const result = await this.host.checkServer();
           if (result.kind === "ok") new Notice(t("notice.serverOk", result.modelName ?? "–"));
-          else new Notice(t("notice.serverFail"));
+          else new Notice((result.kind === "unconfigured" ? result.why : undefined) ?? t("notice.serverFail"));
         }),
       );
   }

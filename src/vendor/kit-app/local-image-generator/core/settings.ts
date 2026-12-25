@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.166.0, src/apps/local-image-generator/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.168.0, src/apps/local-image-generator/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Plugin-Settings — pure. Leerer outputFolder = Obsidians Attachment-Logik,
 // leerer noteFolder = Notiz landet neben dem Bild.
 
@@ -126,8 +126,8 @@ export interface LigSettings {
   comfyFreeAfterRun: boolean;
   /** Endpunktwahl gegenüber dem LLM Endpoint Manager für den Server-Modus (Capability
    *  "image", Entscheidung Johannes 2026-09-17: zwei ROLLEN am selben Manager statt zwei
-   *  Settings-Felder). Ohne installierten Manager bleibt `endpoint` die eine Wahrheit für
-   *  beide Modi, wie bisher — dieses Feld greift erst, wenn ein Manager gefunden wird. */
+   *  Settings-Felder). Ohne Wahl und ohne Manager gilt `endpoint` für beide Modi. Mit einer
+   *  Wahl geht nichts an `endpoint`, auch wenn der Manager fehlt (`strictChoice`). */
   serverEndpointChoice: EndpointChoice;
   /** Dieselbe Rolle für den ComfyUI-Modus — die zweite Hälfte der Zwei-Rollen-Entscheidung. */
   comfyEndpointChoice: EndpointChoice;

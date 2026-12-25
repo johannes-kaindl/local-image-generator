@@ -1,4 +1,4 @@
-// vendored from code-kit@0.143.0, src/ts/pure/oom-error.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.145.0, src/ts/pure/oom-error.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // New in code-kit (Welle 48, E27), from local-image-generator `core/engine-errors.ts` (obsidian-kit `src/apps/`).
 // A best-effort reading of error text, no guarantee: no reliable signal is measured for the WebGPU path of a renderer. The words
 // are those of the layers the data runs through: C++ `bad_alloc`, Emscripten `Aborted(OOM)`, V8 `Array buffer allocation failed`,

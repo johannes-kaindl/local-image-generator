@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.166.0, src/obsidian/comfy-transport.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.168.0, src/obsidian/comfy-transport.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /**
  * `obsidianComfyTransport` (Welle 49): der `ComfyTransport` aus code-kit über Obsidians `requestUrl` (CORS-frei) und den Fortschritts-Socket `openTextSocket`.
  * Herkunft local-image-generator `obsidian/http.ts` (dort aus yijing-oracle übernommen, 2026-09-06). HTTP-Status bleibt Antwort, Netzfehler und Frist werfen.

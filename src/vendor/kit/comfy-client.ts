@@ -1,4 +1,4 @@
-// vendored from code-kit@0.143.0, src/ts/pure/comfy-client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.145.0, src/ts/pure/comfy-client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** ComfyUI client: submit a workflow, wait for the result, fetch the image; upload templates for edit, upscale, img2img and
  *  ControlNet; read the server's memory and unload its models.
  *

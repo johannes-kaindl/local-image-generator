@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.166.0, src/apps/local-image-generator/core/plugin-api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.168.0, src/apps/local-image-generator/core/plugin-api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Provider-API v1 — der Vertrag, den dieses
 // Plugin anderen Obsidian-Plugins als `app.plugins.plugins["local-image-generator"].api`
 // anbietet. Pure Fassade ueber injizierte Abhaengigkeiten (Muster: vault-rag/src/plugin_api.ts,
@@ -26,7 +26,7 @@ export const IMAGE_GENERATION_API_VERSION = 1;
 export type ApiFailure =
   | "busy"
   | "not-configured"        // Server-Modus ohne Endpunkt
-  | "unreachable"           // Endpunkt gesetzt, Server antwortet nicht
+  | "unreachable"           // Endpunkt gesetzt, Server antwortet nicht oder der Manager liefert ihn gerade nicht: `recheck()` fragt neu
   | "model-not-downloaded"  // builtin-Modus, Assets fehlen — wir laden NICHT nach
   | "no-gpu";
 
@@ -121,8 +121,9 @@ export interface ApiParams {
    *  oder kein img2img. Additiv, `apiVersion` bleibt 1: ein Konsument, der es nicht liest,
    *  merkt nichts. */
   initCrop: Crop | null;
-  /** Nur bei einem Bearbeiten-Lauf. Additiv: ein Erzeugen-Ergebnis traegt das Feld nicht. */
-  task?: "edit";
+  /** Bearbeiten (`edit`) oder eine Vorlage, die ein ComfyUI-Workflow weitergerechnet hat (`img2img`). Additiv: ein
+   *  Erzeugen-Ergebnis traegt das Feld nicht. */
+  task?: "edit" | "img2img";
   /** Dateiname des ComfyUI-Workflows (nur im comfy-Modus). */
   workflow?: string;
 }
@@ -317,9 +318,14 @@ function toApiParams(g: GenParams): ApiParams {
   return {
     ...rest,
     created: date,
-    ...(task === "edit" ? { task } : {}),
+    ...(task === "edit" || task === "img2img" ? { task } : {}),
     ...(workflow !== undefined ? { workflow } : {}),
   };
+}
+
+/** Die Groesse gehoert dem Bild: hat der Lauf sie gemessen (ComfyUI, PNG-Kopf), gilt sie statt der gewuenschten. */
+function measured(params: GenParams, out: { width?: number; height?: number }): GenParams {
+  return out.width !== undefined && out.height !== undefined ? { ...params, width: out.width, height: out.height } : params;
 }
 
 /** `save()` formt aus den uebergebenen Params einen VAULT-PFAD: `buildImageFilename`
@@ -404,11 +410,7 @@ export function createImageGenerationApi(deps: ApiDeps): ImageGenerationApi {
       if (abgebrochen()) return { ok: false, reason: "aborted" };
       return { ok: false, reason: "failed", message: out.message };
     }
-    if (out.width !== undefined && out.height !== undefined) {
-      params.width = out.width;
-      params.height = out.height;
-    }
-    return { ok: true, image: { base64: out.base64, params: toApiParams(params) } };
+    return { ok: true, image: { base64: out.base64, params: toApiParams(measured(params, out)) } };
   };
 
   return {
@@ -427,8 +429,16 @@ export function createImageGenerationApi(deps: ApiDeps): ImageGenerationApi {
     // bekommt der Aufrufer nicht angeboten — der Kit-Vertrag kennt nur `prompt` + `opts`,
     // die Haertung neutralisiert den Rest ehrlich (dieselbe Keine-Attrappen-Linie wie ueberall).
     async generateImage(prompt: string, opts: GenerateImageOptions): Promise<string | ImageGenProviderError> {
-      if (deps.isBusy()) return { error: "busy", message: "generation already running" };
-      const r = deps.readiness();
+      const busy: ImageGenProviderError = { error: "busy", message: "generation already running" };
+      if (deps.isBusy()) return busy;
+      let r = deps.readiness();
+      // Der Kit-Vertrag kennt weder `status()` noch `recheck()`: ein Server, der inzwischen wieder da ist, bliebe sonst
+      // gesperrt. Beim Warten kann ein anderer Lauf begonnen haben, deshalb die Sperre noch einmal.
+      if (!r.ready && r.reason === "unreachable") {
+        await deps.recheckServer();
+        if (deps.isBusy()) return busy;
+        r = deps.readiness();
+      }
       if (!r.ready) return { error: toProviderErrorCode(r.reason), message: `not ready: ${r.reason}` };
       const params = deps.harden({ prompt });
       const out = await deps.run(params);
@@ -480,7 +490,7 @@ export function createImageGenerationApi(deps: ApiDeps): ImageGenerationApi {
       // Im comfy-Modus gehoert der Workflow zum Rezept, wie im Panel: die Notiz nach `save()` nennt ihn, und ein Konsument
       // sieht, womit gerechnet wurde (die Auswahl im Panel kann sich zwischen zwei Aufrufen aendern).
       const workflow = redraw ?? (deps.getMode() === "comfy" ? deps.comfyWorkflow("txt2img")?.file : undefined);
-      const params: GenParams = workflow !== undefined ? { ...hardened, workflow } : hardened;
+      const params: GenParams = { ...hardened, ...(workflow !== undefined ? { workflow } : {}), ...(redraw !== null ? { task: "img2img" as const } : {}) };
       const out = redraw !== null
         ? await deps.run(params, req.onProgress, req.initImage, req.signal, "img2img")
         : await deps.run(params, req.onProgress, req.initImage ?? null, req.signal);
@@ -493,7 +503,7 @@ export function createImageGenerationApi(deps: ApiDeps): ImageGenerationApi {
         if (abgebrochen()) return { ok: false, reason: "aborted" };
         return { ok: false, reason: "failed", message: out.message };
       }
-      return { ok: true, image: { base64: out.base64, params: toApiParams(params) } };
+      return { ok: true, image: { base64: out.base64, params: toApiParams(measured(params, out)) } };
     },
 
     async upscale(req: { image: string; signal?: AbortSignal }): Promise<ApiUpscaleResult> {

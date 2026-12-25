@@ -1,4 +1,4 @@
-// vendored from code-kit@0.143.0, src/ts/pure/float16.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.145.0, src/ts/pure/float16.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // New in code-kit (Welle 48, E28), from local-image-generator `core/pipeline/f16.ts` (obsidian-kit `src/apps/`): f32 <-> f16 by
 // DataView bit handling. fp16 tensors travel as `Uint16Array` raw bits while the arithmetic in JS runs in f32.
 

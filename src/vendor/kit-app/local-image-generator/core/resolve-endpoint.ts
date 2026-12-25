@@ -1,8 +1,8 @@
-// vendored from obsidian-kit@0.166.0, src/apps/local-image-generator/core/resolve-endpoint.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.168.0, src/apps/local-image-generator/core/resolve-endpoint.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Zwei Rollen an einem LLM Endpoint Manager statt zwei Settings-Felder (Entscheidung
 // Johannes 2026-09-17, Welle 7). Server- und Comfy-Modus fragen unabhängig voneinander nach
-// einem Endpunkt der Capability "image"; ohne installierten Manager bleibt `settings.endpoint`
-// die eine Wahrheit für beide Modi — genau das bisherige Verhalten, keine Migration nötig.
+// einem Endpunkt der Capability "image"; ohne installierten Manager und ohne gespeicherte Wahl
+// bleibt `settings.endpoint` die eine Wahrheit für beide Modi, keine Migration nötig.
 import type { EndpointConfig } from "../../../kit/endpoint_config";
 import {
   resolveEndpointSource,
@@ -23,7 +23,8 @@ export function localImageEndpoints(endpoint: string): EndpointConfig[] {
 
 /** Ein Durchlauf für eine der beiden Rollen: Manager zuerst (falls installiert und ein
  *  Endpunkt mit Capability "image" liefert), sonst das lokale `endpoint`-Feld. `ping` prüft
- *  EINEN Endpunkt (Aufrufer reicht den bestehenden Erreichbarkeits-Check durch). */
+ *  EINEN Endpunkt (Aufrufer reicht den bestehenden Erreichbarkeits-Check durch). Wirft nie: der Manager ist ein fremdes
+ *  Plugin, eine Antwort in unbekannter Form ist `config: null` mit Grund. */
 export async function resolveImageEndpoint(
   role: EndpointRole,
   choice: EndpointChoice,
@@ -31,7 +32,7 @@ export async function resolveImageEndpoint(
   manager: LlmEndpointManagerApi | null,
   ping: (cfg: EndpointConfig) => Promise<boolean>,
 ): Promise<EndpointSourceResult> {
-  return resolveEndpointSource(
+  const resolved = resolveEndpointSource(
     {
       manager,
       local: localImageEndpoints(localEndpoint),
@@ -43,4 +44,9 @@ export async function resolveImageEndpoint(
     },
     ping,
   );
+  const r = await resolved.catch((): EndpointSourceResult => ({
+    kind: "manager", config: null, model: "", reason: "unreachable", family: null, familySource: "none", backend: "unknown", backendSource: "none", sentModel: "",
+  }));
+  if (r.config === null || (typeof r.config?.url === "string" && r.config.url.trim() !== "")) return r;
+  return { ...r, config: null, reason: "no-endpoint" };
 }

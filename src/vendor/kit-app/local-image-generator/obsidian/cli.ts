@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.166.0, src/apps/local-image-generator/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.168.0, src/apps/local-image-generator/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`local-image-generator:<name>`), under the contract of the kit (`cli-actions`).
 // Nothing here generates an image, loads a model or writes to the vault. All of them but `history-clear` only read;
 // `history-clear` empties the history the plugin keeps in its own data. Each action asks the same function the surface asks
@@ -14,6 +14,8 @@ import type { HistoryEntry, LigSettings } from "../core/settings";
 import type { EngineState, ServerState } from "../core/viewmodel";
 import type { CliAction } from "../../../kit-obsidian/cli-actions";
 import { findEndpointManager } from "../../../kit-obsidian/endpoint-source";
+import { endpointErrorSentence, type EndpointSourceResult } from "../../../kit/endpoint-source";
+import type { EndpointRole } from "../core/resolve-endpoint";
 import { CliActionError, cliCount, cliNumberParam, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
 import { withTimeout } from "../../../kit/timeout";
 import type { ComfyTask } from "../core/generation";
@@ -26,6 +28,7 @@ export interface CliHost {
   isBusy(): boolean;
   getEngineState(): EngineState;
   serverState(): ServerState;
+  endpointResolution(role: EndpointRole): EndpointSourceResult | null;
   comfyLibrary(): LibraryState;
   comfyWorkflow(role: ComfyTask): ExtendedWorkflow | null;
   loadComfyLibrary(): Promise<LibraryState>;
@@ -168,10 +171,21 @@ async function listWorkflows(host: CliHost): Promise<CliOutcome> {
   };
 }
 
-/** `checkServer()` came back without an address. Without the LLM Endpoint Manager that means the setting is empty; with it the
+/** `checkServer()` came back without an address. An endpoint chosen in the plugin gives nothing: no other one steps in, not even
+ *  the address of the setting. Otherwise, without the LLM Endpoint Manager the setting is empty; with it the
  *  manager may well hold addresses and have found none it could use, and the answer has to say which of the two it was. */
-function withoutAddress(app: App, engine: LigSettings["engine"]): CliOutcome {
+function withoutAddress(app: App, host: CliHost): CliOutcome {
+  const { engine } = host.settings;
   const manager = findEndpointManager(app);
+  const role: EndpointRole = engine === "comfy" ? "comfy" : "server";
+  const choice = role === "comfy" ? host.settings.comfyEndpointChoice : host.settings.serverEndpointChoice;
+  if (choice.endpointId) {
+    const reason = host.endpointResolution(role)?.reason ?? null;
+    const why = manager === null
+      ? "the chosen endpoint belongs to the LLM Endpoint Manager, which is not active"
+      : (endpointErrorSentence(reason ?? undefined, "image") ?? "the chosen endpoint cannot be used");
+    return { summary: `Nothing would be sent: ${why}.`, effect: "none", data: { engine, reachable: false, model: null, reason } };
+  }
   if (manager === null) {
     throw new CliActionError("refused", "no server address is set", "Set the endpoint in the settings of the plugin.");
   }
@@ -201,7 +215,7 @@ async function testServer(app: App, host: CliHost): Promise<CliOutcome> {
     throw new CliActionError("failed", `the test did not come to an end within ${CHECK_SERVER_DEADLINE_MS / 1000} seconds`, "Look at the image endpoints in the LLM Endpoint Manager.");
   }
   const server = raced.value;
-  if (server.kind === "unconfigured") return withoutAddress(app, engine);
+  if (server.kind === "unconfigured") return withoutAddress(app, host);
   if (server.kind === "checking") throw new CliActionError("failed", "the test did not come to an end");
   const reachable = server.kind === "ok";
   const model = server.kind === "ok" ? server.modelName : null;
@@ -227,7 +241,7 @@ export function imageCliActions(host: CliHost): CliAction[] {
     },
     {
       name: "workflows",
-      description: "Read the ComfyUI workflow folder of the settings and name each file's role (generate, edit, inpaint, references, upscale) or why it cannot be used.",
+      description: "Read the ComfyUI workflow folder of the settings and name each file's role (generate, edit, variation, sketch, inpaint, references, upscale) or why it cannot be used.",
       writes: false,
       run: () => listWorkflows(host),
     },

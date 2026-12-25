@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.166.0, src/apps/local-image-generator/core/comfy-tasks.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.168.0, src/apps/local-image-generator/core/comfy-tasks.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Aufgaben des comfy-Modus: code-kits Rollen aus `comfy-workflow` plus die beiden aus `comfy-extra`.
 // code-kit 0.142.0 nimmt in `extendedEntries`/`extendedActive` die Typen `img2img` und `controlnet-canny` nicht an (`ExtendedRole`); für die
 // beiden fragt dieses Modul `comfy-library` direkt, was code-kit für sie intern auch tut. Entfällt, sobald `ExtendedRole` sie umfasst.
