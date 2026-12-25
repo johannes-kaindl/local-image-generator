@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.30.1] — 2026-12-25
+
 ### Fixed
 
 - **Insert** puts the image into the table cell or quote where the cursor is. Before, it landed below the line, outside the table or quote.
