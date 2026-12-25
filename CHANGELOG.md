@@ -4,10 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Security
+
+- If you picked an endpoint of the LLM Endpoint Manager in the settings, no other one takes its place. If it is switched off, deleted or has no key, or the manager is not active, nothing is sent and the message says why. While the manager is off, the settings offer "Remove choice".
+- Before a run goes to an address that has not been checked, the plugin asks that server for its status. A server of the wrong kind gets neither the prompt nor an image.
+
 ### Added
 
 - ComfyUI mode has four more tasks: "Variation" redraws an image with a change strength you set, "Sketch" follows the outlines of an image (ControlNet Canny), "Inpaint" redraws only the region you paint over, and "References" makes one image from several reference images. So far they have been tested only against a simulated ComfyUI server.
-- Right-click menu entries for these tasks, shown when the workflow folder holds a workflow for them.
+- Right-click menu entries for these tasks, shown in ComfyUI mode when the workflow folder holds a workflow for them.
 - ComfyUI mode shows how much memory the server has free. The new setting "Unload models after each run" (off by default) asks ComfyUI to free it when a run ends.
 - Plugin API: in ComfyUI mode, `generate()` accepts a reference image when the workflow folder holds a variation workflow; `capabilities.initImage` says so.
 - Server mode says that masks and additional reference images need ComfyUI mode.
@@ -15,12 +20,18 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 
 - The command is now called "Open sidebar" (before: "Open image generator"). Its ID is unchanged, so a hotkey you set stays.
-- An endpoint you chose in the LLM Endpoint Manager is no longer replaced by another one. If it is switched off, deleted or its stored key is missing, nothing is sent and the message says why.
-- In ComfyUI mode the negative prompt is locked, with the reason, when the workflow has no text node of its own for it.
+- In ComfyUI mode the negative prompt of the task "Generate" is locked, with the reason, when the workflow has no text node of its own for it.
 - Image Playground is no longer described as running on your device; newer systems compute the image in Apple's Private Cloud Compute.
 
 ### Fixed
 
+- "Insert" could cost the text of a note: if you switched notes while the image was being saved and Obsidian was slow to save or load, the text of a note that was also open in a second pane could be lost. The plugin now waits until the note is loaded and saved.
+- "Insert" no longer puts the image into another note when you switch notes in the meantime. The image is saved, and a message names the file and says why no link was inserted.
+- ComfyUI workflows for SDXL, Flux, SD3 and HiDream that use their own text nodes are recognized, and the prompt goes into all text fields of the node. Before, they were refused because no prompt node was found.
+- When the chosen endpoint cannot be used, "Generate" shows the reason instead of doing nothing, and "Test connection" and the command `check-server` name it too.
+- The panel and the plugin API follow when the LLM Endpoint Manager is switched on or off or changes an endpoint; a slow check of an old address no longer overwrites a newer result.
+- Plugin API: `generate()` with a reference image in ComfyUI mode returns the measured size and the task `img2img`, and `generateImage()` asks an unreachable server once more by itself.
+- The tabs in the sidebar no longer show a button background, and an invisible field that could make the settings page scroll sideways on phones is out of the way.
 - "Insert" works while the sidebar has the focus, keeps selected text and does not cut into properties or code blocks.
 - History entries that differ only in task, image, crop, strength or workflow no longer replace each other.
 - Docs: every request the plugin sends is listed, button and setting names match the app, a note says that servers requiring an API key are not supported, and the README no longer claims that server mode sends a reference image unchanged (it is scaled and cropped to the chosen size first).

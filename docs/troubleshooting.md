@@ -54,7 +54,7 @@ Each entry starts with what you see — the wording is the plugin's own English 
 
 > Server unreachable — is the API enabled?
 
-**Cause:** in server mode nothing answered at the **Server endpoint**. The server app is not running, its API is off, or the address is wrong.
+**Cause:** in server mode nothing answered at the **Server endpoint**. The server app is not running, its API is off, or the address is wrong. It also appears when another kind of server answers there, for example a chat server that replies to every path with an error message.
 
 **Fix:** start the server and enable its API (Draw Things: switch on the API server in its settings; AUTOMATIC1111 and Forge: launch with `--api`). Then press **Test connection** in the settings, or **Retry** in the panel. A server that is up shows "Server OK — model: …".
 
@@ -68,13 +68,17 @@ A server that requires an API key also looks unreachable: the plugin sends no ke
 
 > The endpoint chosen in the LLM Endpoint Manager needs an API key that isn't stored yet. Enter it in the manager's settings, not in this plugin.
 
+> The chosen endpoint belongs to the LLM Endpoint Manager, which is not active. Nothing is sent until you enable it or remove the choice.
+
 **Cause:** you picked a particular endpoint, and the LLM Endpoint Manager cannot offer it right now. The plugin does not switch to another one, so your prompt goes nowhere else.
 
-**Fix:** do what the message says, or set **Endpoint** in this plugin's settings to *automatic (first reachable)*.
+**Fix:** do what the message says, or set **Endpoint** in this plugin's settings to *automatic (first reachable)*. While the manager is not active, the settings offer **Remove choice** instead; after that the address you entered in this plugin applies.
 
 ## No ComfyUI at this address
 
 > No ComfyUI at this address (default port 8188, or 8000 in the ComfyUI desktop app) — is it running?
+
+> No ComfyUI answered at this address, so nothing was sent. Start ComfyUI, or choose its endpoint in the settings.
 
 **Cause:** the endpoint is shared between Server and ComfyUI mode. An address left over from Draw Things or AUTOMATIC1111 answers, but not with ComfyUI's API.
 
@@ -93,7 +97,7 @@ The **Workflow folder** holds workflows exported from ComfyUI in API format (`.j
 | The sampler's … input points to node …, which doesn't exist. | The file is incomplete. Export it again. |
 | This sampler has no steps field … | Use a sampler with a `steps` field (for example KSampler). |
 | The latent node carries no width/height … Use EmptyLatentImage as the sampler's latent_image. | Feed the sampler from an **EmptyLatentImage** node. |
-| Several image inputs found (…). Editing fills one LoadImage; several reference images need a prompt node all of them reach, inpainting one LoadImage and one LoadImageMask. | The plugin cannot tell what the images are for. Use one **Load Image** node to edit, vary, sketch or upscale. For References, all of them must lead to the sampler, and only one prompt node may feed its positive input; the images do not have to pass through that prompt node. For Inpaint, use one **Load Image** and one **Load Image (as Mask)**. |
+| Several image inputs found (…). Editing fills one LoadImage. Several reference images work if all of them reach the sampler and exactly one text node holds the prompt. Inpainting needs one LoadImage and one LoadImageMask. | The plugin cannot tell what the images are for. Use one **Load Image** node to edit, vary, sketch or upscale. For References, all of them must lead to the sampler, and only one prompt node may feed its positive input; the images do not have to pass through that prompt node. For Inpaint, use one **Load Image** and one **Load Image (as Mask)**. |
 | LoadImageMask must read the red, green or blue channel (not alpha). | Set the **channel** of the mask node to red, green or blue. The plugin uploads the mask as a black and white image without transparency. |
 | The image reaches the sampler through VAEEncode, but the plugin can't run it: the sampler needs a denoise below 1 and no mask. | This is the shape of a variation. Set the sampler's `denoise` below 1; for a region of the image use an inpaint workflow with **Load Image (as Mask)**. |
 | Unsupported ControlNet shape. One apply node with a Canny edge map of the image and an empty latent is needed. | Only sketches with Canny edges run in the plugin. Use one ControlNet apply node fed by a **Canny** node, and an **EmptyLatentImage**. |
@@ -138,7 +142,7 @@ An upscale workflow without an **Upscale Image** (`ImageScale`) node between **L
 
 **Cause:** **Insert** needs a note in editing mode. Without an open note, or in reading mode, the button is locked and shows this text as its tooltip. It is also locked while an image is being generated.
 
-**Fix:** open the note in editing mode and put the cursor where the image should go. If the text appeared as a message after you pressed the button, the image has been saved but not inserted: embed it yourself, or press **Insert** again (this saves it a second time).
+**Fix:** open the note in editing mode and put the cursor where the image should go.
 
 ## The image is saved but not inserted
 
@@ -148,7 +152,15 @@ An upscale workflow without an **Upscale Image** (`ImageScale`) node between **L
 
 **Cause:** the image would break the code block, so the plugin leaves the note as it is. The image itself has been saved; a second message names the file.
 
-**Fix:** put the cursor outside the code block and embed the saved image yourself, or press **Insert** again (this saves the image a second time).
+> Saved …. The active note changed meanwhile; no link was inserted.
+
+> Saved …. The note is in reading view; no link was inserted.
+
+> Saved …. No note is open, so no link was inserted.
+
+**Cause:** while the image was being saved, you switched to another note, closed the note or turned on the reading view. The link belongs to the note that was open when you clicked **Insert**, so the plugin does not put it anywhere else.
+
+**Fix:** put the cursor where the image should go, outside a code block, and embed the saved image yourself, or press **Insert** again (this saves the image a second time).
 
 ## Nothing happens when I press Generate
 
