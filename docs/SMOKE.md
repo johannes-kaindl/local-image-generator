@@ -155,9 +155,9 @@ npm run smoke:gui -- --port <port> --vault <name> --bilder <ordner>   # 61–74 
 | 75 | Einfügen und dabei die Notiz wechseln, Zielnotiz auch im zweiten Bereich offen: kein Text geht verloren, kein Link fehlt ohne Meldung | zwölf Wechsel in Schritten von 30 ms ab dem Klick auf *Einfügen*, bei jedem zweiten wird kurz vorher ein Zeichen getippt. Jeder Dateizugriff dauert 60 ms länger (`adapter.fsPromises` innerhalb der Warteschlange von Obsidian, die Reihenfolge bleibt echt). Gelesen wird der Endstand auf der Platte: Beide Notizen haben ihren Text, der Link steht nie in der falschen Notiz, und fehlt er, kam eine Meldung. Traf der Wechsel das Schreiben des Bildes weniger als zweimal, gilt der Punkt als nicht gemessen |
 | 76 | Dasselbe, aber die Ausgangsnotiz ist auch im zweiten Bereich offen: kein Text geht verloren | wie 75; ein fehlender Link ohne Meldung steht hier nur im Detailtext, weil Obsidian bei derselben Notiz in zwei Bereichen laut Nachbau auch getippten Text verliert |
 
-**Stand der Punkte 75 und 76:** Geschrieben am 2026-12-25 und noch nicht gelaufen. Vor dem Release gehören zwei Läufe dazu: mit dem alten Kit-Stand 0.166.0 als Gegenprobe (erwartet: 75 oder 76 rot) und mit dem Release-Stand (erwartet: grün). Ist die Gegenprobe grün, trifft der Aufbau den Fehler nicht, und der Punkt belegt nichts.
+**Stand der Punkte 75 und 76:** Zwei Läufe am 2026-12-25, beide unter Obsidian 1.16.2 gegen die Mocks. Mit obsidian-kit 0.166.0 waren beide rot, mit 0.168.0 beide grün (Eintrag unter „Durchläufe“). In beiden Läufen trafen je Punkt nur 2 der 12 Wechsel das Schreiben des Bildes; öfter wurde nicht gemessen.
 
-**Stand der Punkte 61–74:** Sie liefen am 2026-12-24 unter Obsidian 1.16.2 gegen den Mock und waren grün (Eintrag unter „Durchläufe“). Gemessen wurde obsidian-kit `2b7347995` vor dem Tag, nicht der jetzt vendorte Stand 0.166.0. Gegen ein echtes ComfyUI, mit installiertem DrawPad und auf einem Telefon ist keiner davon gelaufen. Der Block läuft als letzter, weil `emulateMobile` und der Sprachwechsel die App neu laden.
+**Stand der Punkte 61–74:** Sie liefen am 2026-12-25 unter Obsidian 1.16.2 mit dem vendorten Kit 0.168.0 gegen den Mock und waren grün. Gegen ein echtes ComfyUI, mit installiertem DrawPad und auf einem Telefon ist keiner davon gelaufen. Der Block läuft als letzter, weil `emulateMobile` und der Sprachwechsel die App neu laden.
 
 Punkt 12 läuft trotz seiner Nummer im `--quick`-Teil, direkt nach 4: er braucht keine Generierung. Die Nummer ist ein **Name**, keine Reihenfolge — eine Umnummerierung von 5–11 würde die Befund-Rückverweise weiter unten („Punkt 4 war ein Falsch-Rot", „Punkt 3 und 8") stillschweigend auf andere Prüfungen zeigen lassen.
 
@@ -291,6 +291,20 @@ Der Reroll-Lauf (Punkt 11) wird bewusst ausgewartet, bevor die Historie zurückg
 ## Durchläufe
 
 <!-- Neueste zuerst. CORE-TEST-02 verlangt den festgehaltenen Lauf als Nachweis. -->
+
+### 2026-12-25 · Release-Stand für 0.30.0 (Commit `90d9900`) · obsidian-kit 0.168.0, code-kit 0.145.0 · Obsidian 1.16.2 · beide Mocks · **60 grün · 0 rot · 16 übersprungen · 1 nichts gemessen** (77 Punkte, 235 s)
+
+Zweitinstanz mit eigenem `HOME`. Nichts gemessen: 51, weil der Mock jede Bildgröße annimmt; der Punkt braucht Draw Things. Übersprungen: 13–16, 18d und 20–30, die eingebaute Engine (kein `--builtin`, dafür fehlt der lokale Asset-Server). Nicht gemessen: ein echtes ComfyUI, die Maske in DrawPad, ein Telefon.
+
+**Gegenprobe zu 75 und 76** mit obsidian-kit 0.166.0 (Commit `de7393f`): 58 grün, 2 rot (75 und 76), 16 übersprungen, 1 nichts gemessen.
+
+| | Kit 0.166.0, Punkt 75 | Kit 0.166.0, Punkt 76 | Kit 0.168.0, Punkt 75 und 76 je |
+|---|---|---|---|
+| Wechsel, davon beim Schreiben des Bildes | 12, 2 | 12, 2 | 12, 2 |
+| Text einer Notiz verloren | 1 | 0 | 0 |
+| Link in der falschen Notiz | 2 | 1 | 0 |
+| Link fehlt ohne Meldung | 3 | 3 | 0 |
+| Link fehlt mit Meldung | 0 | 0 | 5 |
 
 ### 2026-12-24 · Welle 50 (ComfyUI-Aufgaben Maske, Referenzen, Variante, Skizze, Speicherzeile, Entladen) · obsidian-kit `2b7347995` (ohne Tag), code-kit 0.142.0 · Obsidian 1.16.2 · gegen den Mock · **58 grün · 0 rot · 16 übersprungen · 1 nichts gemessen** (75 Punkte)
 
