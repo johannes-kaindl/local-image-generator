@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.30.0] — 2026-12-25
+
 ### Security
 
 - If you picked an endpoint of the LLM Endpoint Manager in the settings, no other one takes its place. If it is switched off, deleted or has no key, or the manager is not active, nothing is sent and the message says why. While the manager is off, the settings offer "Remove choice".
