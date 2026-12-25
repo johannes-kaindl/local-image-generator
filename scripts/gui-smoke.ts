@@ -203,6 +203,8 @@ const PUNKTE = [
   "72. Referenzen: Lauf mit zwei Bildern",
   "73. Speicherzeile steht im Panel; Schalter aus: kein /free",
   "74. Schalter „Modelle entladen“ an: nach dem Lauf genau ein /free",
+  "75. Einfügen und dabei die Notiz wechseln, Zielnotiz auch im zweiten Bereich offen: kein Text geht verloren, kein Link fehlt ohne Meldung",
+  "76. Einfügen und dabei die Notiz wechseln, Ausgangsnotiz auch im zweiten Bereich offen: kein Text geht verloren",
 ] as const;
 
 /** Klick-Modus des Laufs (`--halten <ms>`, `--klick-gegenprobe`); Default 0 ms ohne Gegenprobe (Welle 21). */
@@ -4076,6 +4078,69 @@ async function runW50Checks(start: Cdp, port: number, vault: string | undefined,
   await pause(1500);
   const text = await cdp.evaluate<string>(`const l = app.workspace.getLeavesOfType("markdown").find((x) => x.view.file?.path === ${JSON.stringify(notiz)}); return l.view.editor.getValue();`);
   record(N66, (lauf?.width ?? -1) > 0 && einfg && text.startsWith("Alpha MARKIERT") && text.includes("![[") && text.includes("Omega"), `Lauf ${JSON.stringify(lauf)} · Knopf nach Öffnen der Notiz gesperrt ${gesperrtVorher} (danach neu gezeichnet) · geklickt ${einfg} · Notiz ${JSON.stringify(text)}`);
+
+  // Punkte 75 und 76 (Review-Urteil 51, bild-1 und bild-7): Notizwechsel zu zwölf Zeitpunkten um das Speichern des Bildes. Auf schneller Platte ist das Fenster zu kurz zum
+  // Treffen, deshalb dauert jeder Dateizugriff 60 ms länger. Verzögert wird `adapter.fsPromises`: Obsidian ruft es INNERHALB seiner Warteschlange, die Reihenfolge bleibt also echt.
+  const [N75, N76] = (W50 as unknown as string[]).slice(14) as [string, string];
+  type Wechsel = { imBild: boolean; verlust: string | null; falsch: boolean; link: boolean; meldung: boolean; getippt: boolean | null };
+  const wechsel = (modus: "ziel" | "quelle", i: number): Promise<Wechsel | null> => cdp.evaluate(`
+    const warte = (ms) => new Promise((r) => setTimeout(r, ms));
+    const p = ${P}, ad = app.vault.adapter, echt = ad.fsPromises, i = ${i}, stamm = ${JSON.stringify(`${SMOKE_FOLDER}/w50-wechsel-${modus}-${i}`)};
+    const textB = "B-Anfang " + i + "\\n\\nB-Ende " + i + "\\n";
+    const a = await app.vault.create(stamm + "-a.md", "A-Anfang " + i + "\\n\\nA-Ende " + i + "\\n");
+    const b = await app.vault.create(stamm + "-b.md", textB);
+    const quelle = { state: { mode: "source" } };
+    const links = app.workspace.getLeaf("tab");
+    await links.openFile(a, quelle);
+    const rechts = app.workspace.getLeaf("split");
+    await rechts.openFile(${modus === "ziel" ? "b" : "a"}, quelle);
+    app.workspace.setActiveLeaf(links, { focus: true });
+    links.view.editor.setCursor({ line: 1, ch: 0 });
+    p.refreshViews();
+    await warte(300);
+    const alt = new Set(document.querySelectorAll(".notice"));
+    const knopf = ${insertKnopf};
+    let bildSchreiben = 0, imBild = false;
+    const tippt = i % 2 === 1;
+    try {
+      if (!knopf || knopf.disabled) return null;
+      ad.fsPromises = Object.create(echt, {
+        readFile: { value: async (...x) => { await warte(60); return echt.readFile(...x); } },
+        writeFile: { value: async (...x) => {
+          const istBild = typeof x[1] !== "string";
+          if (istBild) bildSchreiben++;
+          try { await warte(60); return await echt.writeFile(...x); } finally { if (istBild) bildSchreiben--; }
+        } },
+      });
+      knopf.click();
+      await warte(i * 30);
+      imBild = bildSchreiben > 0;
+      if (tippt) links.view.editor.replaceRange("x", { line: 0, ch: 0 });
+      await links.openFile(b, quelle);
+      await warte(1500);
+    } finally { ad.fsPromises = echt; }
+    // Was im Editor steht, sichert Obsidian ohnehin; hier gleich, damit die Platte den Endstand zeigt.
+    for (const l of [links, rechts]) await l.view.save();
+    const aPlatte = await ad.read(a.path), bPlatte = await ad.read(b.path);
+    const meldung = [...document.querySelectorAll(".notice")].some((n) => !alt.has(n) && /no link was inserted/.test(n.textContent));
+    links.detach(); rechts.detach();
+    const aGut = aPlatte.includes("A-Anfang " + i) && aPlatte.includes("A-Ende " + i) && !aPlatte.includes("B-");
+    const bOhneLink = bPlatte.replace(/!\\[\\[[^\\]]*\\]\\]\\n*/g, "");
+    const bGut = bOhneLink.includes("B-Anfang " + i) && bOhneLink.includes("B-Ende " + i) && !bOhneLink.includes("A-");
+    return { imBild, verlust: aGut && bGut ? null : JSON.stringify({ a: aPlatte, b: bPlatte }), falsch: bPlatte.includes("![["), link: aPlatte.includes("![["), meldung, getippt: tippt ? aPlatte.startsWith("x") : null };
+  `);
+  for (const [name, modus] of [[N75, "ziel"], [N76, "quelle"]] as const) {
+    const alle: (Wechsel | null)[] = [];
+    for (let i = 0; i < 12; i++) alle.push(await wechsel(modus, i));
+    const gut = alle.filter((w): w is Wechsel => w !== null);
+    const zahl = (f: (w: Wechsel) => boolean): number => gut.filter(f).length;
+    const imBild = zahl((w) => w.imBild), verluste = gut.flatMap((w) => (w.verlust === null ? [] : [w.verlust]));
+    const falsch = zahl((w) => w.falsch), still = zahl((w) => !w.link && !w.meldung);
+    const detail = `${gut.length} von 12 Wechseln, ${imBild} davon während das Bild geschrieben wurde · Textverlust ${verluste.length}${verluste[0] ? ` (${verluste[0]})` : ""} · Link in der falschen Notiz ${falsch} · Link fehlt ohne Meldung ${still} · Link da ${zahl((w) => w.link)} · gemeldet ${zahl((w) => w.meldung)} · getipptes Zeichen weg ${zahl((w) => w.getippt === false)}`;
+    if (gut.length < 12 || imBild < 2) { nichtGemessen(name, `der Wechsel traf das Speichern nicht oft genug: ${detail}`); continue; }
+    // Dieselbe Notiz in zwei Bereichen: Hier kann der Link laut Nachbau still fehlen, wie dort auch getippter Text; er steht im Detail und zählt nur bei 75.
+    record(name, verluste.length === 0 && falsch === 0 && (modus === "quelle" || still === 0), detail);
+  }
 
   // Punkte 69–74: je Aufgabe ein echter Lauf gegen den Mock, Speicherzeile, Schalter „entladen“.
   const [N69, N70, N71, N72, N73, N74] = (W50 as unknown as string[]).slice(8) as [string, string, string, string, string, string];
