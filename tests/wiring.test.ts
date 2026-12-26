@@ -10,7 +10,7 @@ vi.mock("obsidian", async () => await import("./vendor/kit/obsidian-mock"));
 import { buildStyles } from "../scripts/build-styles.mjs";
 import { GENERATED_ASSETS, ORT_VERSION } from "../src/core/engine-manifest.generated";
 import LocalImageGeneratorPlugin from "../src/main";
-import { classifyWorkflow } from "../src/vendor/kit-app/local-image-generator/core/comfy/workflow";
+import { classifyWorkflow } from "../src/vendor/kit/comfy-workflow";
 import { BUILTIN_MODELS, filesFor, ORT_VERSION as APP_ORT_VERSION } from "../src/vendor/kit-app/local-image-generator/core/model-manifest";
 import { makeFakeApp } from "./vendor/kit/obsidian-mock";
 
@@ -80,6 +80,7 @@ describe("Referenz-Workflows in comfy/", () => {
     "flux3-klein.api.json": "txt2img",
     "sdxl-base.api.json": "txt2img",
     "sdxl-pixel-art.api.json": "txt2img",
+    "sdxl-skizze-canny.api.json": "controlnet-canny",
     "upscale-4x-ultrasharp.api.json": "upscale",
   };
 
