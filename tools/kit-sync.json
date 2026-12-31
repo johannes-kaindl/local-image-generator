@@ -326,8 +326,7 @@
         "resolve-endpoint",
         "settings",
         "txt2img",
-        "viewmodel",
-        "comfy-tasks"
+        "viewmodel"
       ],
       "rewrite": [
         [
@@ -345,30 +344,6 @@
         [
           "../../../vendor/code-kit/web/",
           "../../../kit/"
-        ]
-      ]
-    },
-    {
-      "dir": "src/vendor/kit-app/local-image-generator/core/comfy",
-      "source": "obsidian-kit",
-      "from": "src/apps/local-image-generator/core/comfy",
-      "modules": [],
-      "rewrite": [
-        [
-          "../../../../obsidian/",
-          "../../../../kit-obsidian/"
-        ],
-        [
-          "../../../../pure/",
-          "../../../../kit/"
-        ],
-        [
-          "../../../../vendor/code-kit/pure/",
-          "../../../../kit/"
-        ],
-        [
-          "../../../../vendor/code-kit/web/",
-          "../../../../kit/"
         ]
       ]
     },
