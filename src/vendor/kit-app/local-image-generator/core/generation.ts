@@ -1,10 +1,9 @@
-// vendored from obsidian-kit@0.169.0, src/apps/local-image-generator/core/generation.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.174.0, src/apps/local-image-generator/core/generation.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Generations-Grenzen — ersetzen den frueheren Modell-Katalog (models.ts ist entfallen):
 // der Server hält die Modelle, das Plugin bietet generische, ehrliche Regler.
 import { modelById, type BuiltinModelId } from "./model-manifest";
 import type { EngineChoice } from "./settings";
-import type { ExtendedWorkflow } from "../../../kit/comfy-extra";
-import type { ComfyTask } from "./comfy-tasks";
+import type { ExtendedRole, ExtendedWorkflow } from "../../../kit/comfy-extra";
 
 export interface SizeOption { width: number; height: number; }
 
@@ -77,7 +76,8 @@ export interface BackendCapabilities {
 }
 
 /** Welche Aufgabe im comfy-Modus gerade gilt — die Rolle des Workflows. */
-export type { ComfyTask };
+/** Eine Aufgabe des comfy-Modus ist eine Workflow-Rolle. */
+export type ComfyTask = ExtendedRole;
 
 /** Der Kontext, aus dem die Faehigkeiten folgen. Bewusst eine diskriminierte Union statt
  *  weiterer Stellungsargumente: `model` wurde zu einem Pflichtfeld, weil ein still auf den

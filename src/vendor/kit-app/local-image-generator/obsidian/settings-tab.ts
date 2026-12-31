@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/local-image-generator/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.174.0, src/apps/local-image-generator/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Settings (UI-STANDARD §5): Server, Ausgabe, Presets, plus ein einmaliger Legacy-Cache-
 // Aufräumer für Bestandsinstallationen.
 //
@@ -393,7 +393,7 @@ export class LigSettingTab extends PluginSettingTab {
       this.renderServerFallback(setting);
       return;
     }
-    const { choiceNoManager, discardChoice } = resolveLlmConnectionStrings({ lang: getLang() }).endpointSource;
+    const { choiceNoManager, discardChoice, managerWaits } = resolveLlmConnectionStrings({ lang: getLang() }).endpointSource;
     const strings: EndpointSourceBaseStrings = {
       managed: t("settings.endpointSource.managed"),
       managedDesc: role === "comfy" ? t("settings.endpointSource.managedDescComfy") : t("settings.endpointSource.managedDescServer"),
@@ -407,6 +407,7 @@ export class LigSettingTab extends PluginSettingTab {
       saveFailed: t("settings.endpointSource.saveFailed"),
       choiceNoManager,
       discardChoice,
+      managerWaits,
     };
     // settingBodyHost, NICHT setting.settingEl: die Kit-Sektion haengt mehrere eigene
     // `.setting-item`-Zeilen ein — in setting.settingEl (selbst ein `.setting-item`, per

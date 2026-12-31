@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/local-image-generator/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.174.0, src/apps/local-image-generator/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Local Image Generator als App im Kit (Welle 42): Bilder aus einem Prompt über vier austauschbare Backends (eingebaute Engine mit onnxruntime-web/webgpu, A1111-kompatibler Server, ComfyUI-Workflows, Image Playground), Sidebar-Hub mit Generate und Verlauf,
  *  Einstellungs-Tab, Obsidian-CLI und die Anbieter-API (`apiVersion` 1, Kit-Vertrag `image-gen-provider`). Das Plugin trägt nur noch Manifest, `main.ts` (`extends Plugin`, ruft `mountLocalImageGenerator` mit dem Manifest, das sein Build erzeugt),
  *  den Asset-Build samt Manifest (`scripts/build-assets.mjs`, Größe + SHA-256 der Modell-Konversionen und der ORT-WASM), die Referenz-Workflows (`comfy/`), `styles.css` (aus den Konstanten in `./styles`, nicht aus diesem Index) und Doku.
@@ -9,7 +9,7 @@ import type { Plugin } from "obsidian";
 import { initPluginLanguage } from "../../kit-obsidian/plugin-language";
 import { setEngineAssets, type EngineAssets } from "./core/model-manifest";
 import { LocalImageGeneratorApp } from "./obsidian/app";
-import { LOCAL_IMAGE_GENERATOR_STRINGS } from "./strings";
+import { LOCAL_IMAGE_GENERATOR_STRINGS, START_OVER } from "./strings";
 import { watchExternalSettings } from "../../kit-obsidian/external-settings";
 
 export { LOCAL_IMAGE_GENERATOR_STRINGS, LOCAL_IMAGE_GENERATOR_STRINGS_EN, LOCAL_IMAGE_GENERATOR_STRINGS_DE, registerI18n } from "./strings";
@@ -46,10 +46,9 @@ export async function mountLocalImageGenerator(plugin: Plugin, assets: EngineAss
     setInitImage: { value: (...a: Parameters<LocalImageGeneratorApp["setInitImage"]>) => app.setInitImage(...a), configurable: true },
     saveImage: { value: (mode: Parameters<LocalImageGeneratorApp["saveImage"]>[0]) => app.saveImage(mode), configurable: true },
   });
-  plugin.register(() => { app.unload(); });
   // Vor dem ersten loadData: Sync vom anderen Gerät neu einlesen (Kit `external-settings`).
-  const external = watchExternalSettings(plugin, () => app.settings, (data) => app.reloadSettings(data));
-  await app.load();
-  external.ready();
+  const external = watchExternalSettings(plugin, () => app.settings, (data) => app.reloadSettings(data), { startOver: START_OVER });
+  external.onUnload(() => { app.unload(); });
+  await external.start(() => app.load());
   return app;
 }

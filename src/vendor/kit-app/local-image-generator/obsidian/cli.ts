@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/local-image-generator/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.174.0, src/apps/local-image-generator/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`local-image-generator:<name>`), under the contract of the kit (`cli-actions`).
 // Nothing here generates an image, loads a model or writes to the vault. All of them but `history-clear` only read;
 // `history-clear` empties the history the plugin keeps in its own data. Each action asks the same function the surface asks
@@ -14,7 +14,8 @@ import type { HistoryEntry, LigSettings } from "../core/settings";
 import type { EngineState, ServerState } from "../core/viewmodel";
 import type { CliAction } from "../../../kit-obsidian/cli-actions";
 import { findEndpointManager } from "../../../kit-obsidian/endpoint-source";
-import { endpointErrorSentence, type EndpointSourceResult } from "../../../kit/endpoint-source";
+import { pluginWaits } from "../../../kit-obsidian/plugin-api";
+import { LLM_ENDPOINT_MANAGER_PLUGIN_ID, endpointErrorSentence, type EndpointSourceResult } from "../../../kit/endpoint-source";
 import type { EndpointRole } from "../core/resolve-endpoint";
 import { CliActionError, cliCount, cliNumberParam, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
 import { withTimeout } from "../../../kit/timeout";
@@ -188,6 +189,9 @@ function withoutAddress(app: App, host: CliHost): CliOutcome {
   }
   if (manager === null) {
     throw new CliActionError("refused", "no server address is set", "Set the endpoint in the settings of the plugin.");
+  }
+  if (pluginWaits(app, LLM_ENDPOINT_MANAGER_PLUGIN_ID)) {
+    throw new CliActionError("refused", "the LLM Endpoint Manager is turned on, but its settings file cannot be read", "Obsidian shows a notice about it. The command “Check settings file” of that plugin shows it again.");
   }
   const listed = manager.list({ capability: "image" });
   const enabled = listed.filter((e) => e.enabled).length;

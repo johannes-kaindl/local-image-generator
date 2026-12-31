@@ -1,8 +1,8 @@
-// vendored from obsidian-kit@0.169.0, src/apps/local-image-generator/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.174.0, src/apps/local-image-generator/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Verdrahtung des Local Image Generators: EIN registerView, Command + Ribbon, Host-Implementierung fuer die
 // View. Aus local-image-generator@0.25.0 `src/main.ts` gehoben (Welle 42); die Plugin-Klasse ist hier ein Ablauf-Objekt, das
 // das Plugin bekommt. Thin Client — keine In-Process-Engine mehr: generate() spricht je Modus mit einem Backend.
-import { arrayBufferToBase64, normalizePath, Notice, TFile, type App, type Menu, type Plugin, type PluginManifest } from "obsidian";
+import { arrayBufferToBase64, normalizePath, Notice, parseYaml, TFile, type App, type Menu, type Plugin, type PluginManifest } from "obsidian";
 import { imageFilenameFor, noteFilenameFor } from "../core/filename";
 import { deleteEntry, pushHistory } from "../core/history";
 import { buildImageNote } from "../core/note";
@@ -23,8 +23,7 @@ import { DEFAULT_SETTINGS, migrateSettings, SETTINGS_SCHEMA, type EngineChoice, 
 import { libraryFrom, type ActiveWorkflow, type LibraryState } from "../../../kit/comfy-library";
 import { ComfyClient, MAX_TEMPLATE_EDGE, type ComfyProgress, type ComfySystemStats } from "../../../kit/comfy-client";
 import type { ComfyTask } from "../core/generation";
-import { runExtra, type ExtraWorkflow, type ExtendedWorkflow } from "../../../kit/comfy-extra";
-import { taskActive } from "../core/comfy-tasks";
+import { extendedActive, runExtra, type ExtraWorkflow, type ExtendedWorkflow } from "../../../kit/comfy-extra";
 import { paintMask } from "./mask-paint";
 import { readPngSize } from "../../../kit/png-size";
 import { hardenParams, type HardenContext } from "../core/params";
@@ -63,7 +62,8 @@ import { base64OfDataUrl, decodeInitImage, rgbaToDataUrl } from "./png";
 import { cropImageToBase64, fitImageToBase64 } from "../../../kit-obsidian/image-crop";
 import { CropModal } from "../../../kit-obsidian/crop-modal";
 import type { Crop } from "../../../kit/crop";
-import type { EndpointSourceResult } from "../../../kit/endpoint-source";
+import { LLM_ENDPOINT_MANAGER_PLUGIN_ID, type EndpointSourceResult } from "../../../kit/endpoint-source";
+import { pluginWaits } from "../../../kit-obsidian/plugin-api";
 import { sketchToInitFile } from "./sketch-init";
 import { base64ToBytes, binaryToDataUrl, dataUrlToBytes } from "../../../kit/data-url";
 import { LigSettingTab } from "./settings-tab";
@@ -86,8 +86,9 @@ import { addOpenSidebarCommand, openSidebarView } from "../../../kit-obsidian/si
 import { openPluginSettings } from "../../../kit-obsidian/plugin-settings";
 import { watchFolder } from "../../../kit-obsidian/watch-folder";
 import { mainMarkdownView } from "../../../kit-obsidian/main-markdown-view";
-import { fenceRefusal, insertAtCursor, INSERT_STRINGS_DE, INSERT_STRINGS_EN } from "../../../kit-obsidian/insert-at-cursor";
-import { noteSettled } from "../../../kit-obsidian/note-settled";
+import { fenceRefusal, insertIntoNote, INSERT_STRINGS_DE, INSERT_STRINGS_EN } from "../../../kit-obsidian/insert-at-cursor";
+import { obsidianWritePorts } from "../../../kit-obsidian/write-ports";
+import { NoteBusyError } from "../../../kit/note-edit";
 
 /** Fristen der Serveranfragen: große Bilder auf langsamen Servern dauern Minuten (die Frist ist nur die Notbremse), die Erreichbarkeitsprobe 3 s. */
 const RENDER_TIMEOUT_MS = 30 * 60_000;
@@ -1051,7 +1052,7 @@ export class LocalImageGeneratorApp {
     if (newest()) this.resolutions[role] = r;
     if (r.config !== null) return { url: r.config.url };
     const strings = resolveLlmConnectionStrings({ lang: getLang() });
-    const why = manager === null ? strings.endpointSource.choiceNoManager : undefined;
+    const why = manager === null ? strings.endpointSource.choiceNoManager : pluginWaits(this.app, LLM_ENDPOINT_MANAGER_PLUGIN_ID) ? strings.endpointSource.managerWaits : undefined;
     return { url: null, why: why ?? managerErrorText(strings, r.reason ?? "no-endpoint") };
   }
 
@@ -1188,7 +1189,7 @@ export class LocalImageGeneratorApp {
 
   /** Der Workflow, mit dem eine Rolle rechnet: die gewaehlte Datei, sonst die erste gueltige, sonst null. */
   comfyWorkflow(role: ComfyTask): ExtendedWorkflow | null {
-    return taskActive(this.state.comfyLibrary, role, this.settings.comfyWorkflowSelection[role]);
+    return extendedActive(this.state.comfyLibrary, role, this.settings.comfyWorkflowSelection[role]);
   }
 
   /** Auswahl einer Rolle speichern (Panel-Dropdown, Zurueckladen eines Rezepts). */
@@ -1659,8 +1660,9 @@ export class LocalImageGeneratorApp {
     const made = await createNote(this.app, {
       folder: configured === "" ? vaultDirname(imagePath) : configured,
       name: splitFileName(noteFilenameFor(params)).stem,
-      content: buildImageNote(params, imagePath),
+      content: buildImageNote(params, imagePath, parseYaml),
       caller: this.manifest.id,
+      origin: "foreign",
     });
     if (!made.ok) throw new Error(made.message);
     return made.file;
@@ -1694,15 +1696,17 @@ export class LocalImageGeneratorApp {
     }
 
     if (mode === "insert") {
-      // Über den Kit-Baustein: eine Markierung bleibt stehen (eingefügt wird dahinter), Frontmatter und Codeblöcke werden nicht zerschnitten.
-      // Verglichen wird die Datei im Reiter, nicht ihr Pfad: umbenannt ist es dieselbe Notiz, im selben Reiter gewechselt nicht.
-      // `noteSettled`: ein Wechsel, der gerade läuft, zeigt noch die alte Datei; ein Link kostete dann den Text einer Notiz.
+      // Über den Kit-Baustein: eine Markierung bleibt stehen (eingefügt wird dahinter), Frontmatter und Codeblöcke werden nicht zerschnitten. Er wartet, bis Obsidian die Notiz geladen und gesichert hat,
+      // und schreibt nur, wenn sie dann noch in diesem Reiter zum Bearbeiten offen ist. Verglichen wird die Datei, nicht ihr Pfad: umbenannt ist es dieselbe Notiz.
       const withoutLink = (why: "noNote" | "noteChanged" | "reading"): void => { new Notice(t(`insert.${why}`, file.path)); };
       if (target === null) return withoutLink("noNote");
-      if (!(await noteSettled(this.app, target.view, target.file)) || target.view.file !== target.file) return withoutLink("noteChanged");
-      if (target.view.getMode() !== "source") return withoutLink("reading");
+      const { view, file: note } = target;
       try {
-        insertAtCursor(target.view, `![[${file.path}]]`, { inline: true });
+        const r = await insertIntoNote(obsidianWritePorts(this.app), view, note, `![[${file.path}]]`, { inline: true });
+        if (r.kind === "switched") return withoutLink(view.file === note ? "reading" : "noteChanged");
+        const unsaved = r.kind === "inserted" ? !r.persisted : r.reason === "write-failed";
+        if (unsaved) { new Notice(t("insert.unsaved", file.path, note.basename)); return; }
+        if (r.kind === "error") { new Notice(r.error instanceof NoteBusyError ? t("insert.busy", file.path, note.basename) : t("insert.refused", file.path, errorMessage(r.error))); return; }
       } catch (e) {
         new Notice(fenceRefusal(e, getLang() === "de" ? INSERT_STRINGS_DE : INSERT_STRINGS_EN) ?? errorMessage(e));
       }

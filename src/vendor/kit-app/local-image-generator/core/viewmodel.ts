@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/local-image-generator/core/viewmodel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.174.0, src/apps/local-image-generator/core/viewmodel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // State → ViewModel als pure Funktion (UI-STANDARD §6). Die View rendert nur das
 // ViewModel, trifft keine Entscheidungen.
 import { getLang, t } from "../../../kit/i18n";
@@ -9,8 +9,7 @@ import { backendCapabilities, toBackendContext, type ComfyTask, type SizeOption 
 import { filesFor, modelById,  type BuiltinModelId } from "./model-manifest";
 import type { LibraryState } from "../../../kit/comfy-library";
 import type { ComfySystemStats } from "../../../kit/comfy-client";
-import { extendedClassified, type ExtendedProblem, type ExtendedWorkflow } from "../../../kit/comfy-extra";
-import { taskActive, taskEntries } from "./comfy-tasks";
+import { extendedActive, extendedClassified, extendedEntries, type ExtendedProblem, type ExtendedWorkflow } from "../../../kit/comfy-extra";
 import type { EngineChoice } from "./settings";
 import { cropEquals, type Crop } from "../../../kit/crop";
 
@@ -282,7 +281,7 @@ export function workflowStepsFor(prev: RenderedWorkflow | null, next: RenderedWo
 
 /** Der Workflow, mit dem die gewaehlte Aufgabe rechnen wuerde — null ohne gueltigen. */
 export function comfyActive(s: Pick<PanelState, "comfyLibrary" | "comfyTask" | "comfySelection">): ExtendedWorkflow | null {
-  return taskActive(s.comfyLibrary, s.comfyTask, s.comfySelection[s.comfyTask]);
+  return extendedActive(s.comfyLibrary, s.comfyTask, s.comfySelection[s.comfyTask]);
 }
 
 /** comfy: dasselbe Rezept ist dieselbe Aufgabe mit demselben Workflow und denselben Werten, die die Aufgabe nimmt.
@@ -604,10 +603,10 @@ function memoryText(m: ComfySystemStats): string {
  *  Eintraege nie gleich aussehen. */
 function comfyChoice(s: PanelState): NonNullable<PanelViewModel["comfy"]> {
   const tasks = TASKS.map((task) => {
-    const enabled = taskActive(s.comfyLibrary, task, s.comfySelection[task]) !== null;
+    const enabled = extendedActive(s.comfyLibrary, task, s.comfySelection[task]) !== null;
     return { task, enabled, reason: enabled ? null : t("comfy.task.none", t(`workflow.role.${task}`)) };
   });
-  const entries = taskEntries(s.comfyLibrary, s.comfyTask);
+  const entries = extendedEntries(s.comfyLibrary, s.comfyTask);
   const names = entries.map((e) => e.name);
   const options = entries.map((e) => ({
     file: e.file,

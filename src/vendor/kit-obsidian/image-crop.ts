@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/obsidian/image-crop.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.174.0, src/obsidian/image-crop.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /**
  * Ausschnitt eines Bildes zeichnen: Base64 → Bitmap → Canvas, begrenzt durch einen `Crop` (code-kit `pure/crop`). Das Gegenstück zum
  * `CropModal` (`obsidian/crop-modal`): das Modal wählt den Rahmen, dieses Modul schneidet ihn aus.
@@ -42,7 +42,7 @@
  *    ihr eigenes.
  */
 
-import { base64ToBytes } from "../kit/data-url";
+import { base64OfDataUrl, base64ToBytes } from "../kit/data-url";
 import { cropSourceRect, coverSourceRect, type Crop } from "../kit/crop";
 
 /** Die Berührungspunkte zur Plattform; ohne Angabe die echten. */
@@ -59,12 +59,6 @@ const defaultCanvas = (): HTMLCanvasElement => createEl("canvas");
 /** Nackte Base64 (ohne `data:`-Präfix) → Bitmap. Der Aufrufer schließt es. */
 export function base64ToImageBitmap(base64: string, ports: ImageCropPorts = {}): Promise<ImageBitmap> {
   return (ports.decode ?? defaultDecode)(base64ToBytes(base64));
-}
-
-/** Die Base64 hinter dem Komma einer Daten-URL (`data:image/png;base64,QUJD` → `QUJD`). Nicht `dataUrlToBytes` aus code-kit `data-url`: das
- *  dekodiert, hier bleibt der Text Text (der Server bekommt die nackte Base64). */
-function base64OfDataUrl(dataUrl: string): string {
-  return dataUrl.slice(dataUrl.indexOf(",") + 1);
 }
 
 function checkTarget(name: string, v: number | undefined): void {

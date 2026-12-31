@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/local-image-generator/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.174.0, src/apps/local-image-generator/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Plugin-eigene UI-Chrome-Strings (Buttons, Settings, Notices). registerI18n() wird EINMALIG
 // im onload aufgerufen (vor addCommand/addSettingTab/addRibbonIcon/registerView), siehe
 // Vault-Cockpit `_SDD/2026-07-17-i18n-design.md` §2.
@@ -184,6 +184,9 @@ export const LOCAL_IMAGE_GENERATOR_STRINGS_EN: Record<string, string> = {
   "insert.noNote": "Saved {0}. No note is open, so no link was inserted.",
   "insert.reading": "Saved {0}. The note is in reading view; no link was inserted.",
   "insert.noteChanged": "Saved {0}. The active note changed meanwhile; no link was inserted.",
+  "insert.busy": "Saved {0}, but “{1}” is still being loaded or saved, so no link was inserted. Insert it yourself.",
+  "insert.refused": "Saved {0}. No link was inserted: {1}",
+  "insert.unsaved": "Saved {0} and inserted its link in “{1}”, but could not confirm that the note was saved. Check the note.",
   "notice.noteFailed": "Image saved to {0}, but the note failed: {1}",
 
   "settings.output.heading": "Output",
@@ -471,6 +474,9 @@ export const LOCAL_IMAGE_GENERATOR_STRINGS_DE: Record<string, string> = {
   "insert.noNote": "{0} gespeichert. Keine Notiz offen, deshalb kein Link.",
   "insert.reading": "{0} gespeichert. Die Notiz steht im Lesemodus; kein Link eingefügt.",
   "insert.noteChanged": "{0} gespeichert. Die aktive Notiz hat inzwischen gewechselt; kein Link eingefügt.",
+  "insert.busy": "{0} gespeichert, aber „{1}“ wird noch geladen oder gesichert; kein Link eingefügt. Füge ihn selbst ein.",
+  "insert.refused": "{0} gespeichert. Kein Link eingefügt: {1}",
+  "insert.unsaved": "{0} gespeichert und in „{1}“ verlinkt. Ob die Notiz gesichert ist, ließ sich nicht feststellen; sieh dort nach.",
   "notice.noteFailed": "Bild wurde unter {0} gespeichert, aber die Notiz ist fehlgeschlagen: {1}",
 
   "settings.output.heading": "Ausgabe",
@@ -587,3 +593,9 @@ export const LOCAL_IMAGE_GENERATOR_STRINGS = { en: LOCAL_IMAGE_GENERATOR_STRINGS
 export function registerI18n(): void {
   defineStrings(LOCAL_IMAGE_GENERATOR_STRINGS);
 }
+
+/** Was ein Neubeginn mit Standardwerten kostet (Kit `external-settings`, `startOver`). */
+export const START_OVER = {
+  en: "Your history and your own styles are stored in the same file and are gone after that. The images themselves stay.",
+  de: "Dein Verlauf und deine eigenen Stile stehen in derselben Datei und sind danach weg. Die Bilder selbst bleiben.",
+};

@@ -15,8 +15,8 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { libraryFrom, activeEntry } from "../src/vendor/kit-app/local-image-generator/core/comfy/library";
-import { ComfyClient, type ComfyTransport } from "../src/vendor/kit-app/local-image-generator/core/comfy/client";
+import { libraryFrom, activeEntry } from "../src/vendor/kit/comfy-library";
+import { ComfyClient, type ComfyTransport } from "../src/vendor/kit/comfy-client";
 import { workflowProblemText } from "../src/vendor/kit-app/local-image-generator/core/viewmodel";
 import { registerI18n } from "../src/vendor/kit-app/local-image-generator/strings";
 import { setLang } from "../src/vendor/kit/i18n";
@@ -120,8 +120,8 @@ async function main(): Promise<number> {
       const t0 = Date.now();
       try {
         const b64 = await new ComfyClient(ep.url, txt.json, nodeTransport(), { timeoutMs: 600_000 }).generate({
-          prompt: "a small lighthouse on a rocky coast at dusk", negativePrompt: "", seed, steps: 4, cfg: null,
-          width: 512, height: 512, initImageData: null, denoising: null,
+          prompt: "a small lighthouse on a rocky coast at dusk", negativePrompt: "", seed, steps: 4,
+          width: 512, height: 512,
         });
         mkdirSync(out, { recursive: true });
         writeFileSync(join(out, `${name}.png`), Buffer.from(b64, "base64"));

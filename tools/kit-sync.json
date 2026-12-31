@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.169.0"
+      "ref": "0.174.0"
     },
     "code-kit": {
-      "ref": "0.145.0"
+      "ref": "0.153.0"
     }
   },
   "targets": [
@@ -98,7 +98,12 @@
         "text-window",
         "word-diff",
         "comfy-extra",
-        "visible-line"
+        "visible-line",
+        "kept-lines",
+        "model-profiles",
+        "placeholder",
+        "quiet-text",
+        "read-value"
       ]
     },
     {
@@ -147,7 +152,15 @@
         "visible-path",
         "endpoint-origin",
         "image-server-reply",
-        "note-fields"
+        "note-fields",
+        "edit-confirmed",
+        "editor-write",
+        "marked-path",
+        "quiet-code",
+        "quiet-marks",
+        "quiet-note",
+        "quiet-places",
+        "strict-text"
       ],
       "rewrite": [
         [
@@ -254,7 +267,14 @@
         "request-section",
         "request-session",
         "note-settled",
-        "replace-file-safely"
+        "replace-file-safely",
+        "edit-note",
+        "foreign-note",
+        "key-servers",
+        "plugin-dir",
+        "settings-file-notices",
+        "short-name",
+        "write-in-view"
       ],
       "rewrite": [
         [

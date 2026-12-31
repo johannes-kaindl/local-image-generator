@@ -1,9 +1,11 @@
-// vendored from obsidian-kit@0.169.0, src/apps/local-image-generator/core/note.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.174.0, src/apps/local-image-generator/core/note.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Ergebnis-Notiz — pure Builder: Frontmatter + Embed. Kein Vault-Zugriff;
 // Pfad und Link kommen von außen. Muster übernommen von image-to-markdown/src/img_to_md.ts
 // (lines[]-Builder, IO injiziert) — dessen schwaches Escaping aber NICHT: das Quoting
 // kommt aus dem vendorten Serializer.
 import { serializeFrontmatter, wikilinkOf, type FmValue } from "../../../kit/frontmatter";
+import type { ParseYaml } from "../../../kit/quiet-marks";
+import { quietNote } from "../../../kit/quiet-note";
 import type { GenParams } from "./viewmodel";
 import { formatCrop } from "../../../kit/crop";
 
@@ -32,8 +34,13 @@ function linkOrText(path: string): string {
   return wikilinkOf(path) ?? path;
 }
 
-/** @param imageLink Vault-Pfad des Bildes; als Embed `![[…]]`, bei einem Pfad mit `[ ] # ^ |` als Markdown-Embed `![](<…>)`, das den Pfad ganz liest. */
-export function buildImageNote(params: GenParams, imageLink: string): string {
+/** @param imageLink Vault-Pfad des Bildes; als Embed `![[…]]`, bei einem Pfad mit `[ ] # ^ |` als Markdown-Embed `![](<…>)`, das den Pfad ganz liest.
+ *  @param parse Obsidians `parseYaml`. Prompt, Modell und Workflow kommen von außen (auch über die Schnittstelle), ihre Werte bleiben im Kopf der Notiz Text (`quietNote`). */
+export function buildImageNote(params: GenParams, imageLink: string, parse: ParseYaml): string {
+  return quietNote(imageNote(params, imageLink), "", parse);
+}
+
+function imageNote(params: GenParams, imageLink: string): string {
   const embed = wikilinkOf(imageLink) === null ? `![](<${imageLink}>)` : `!${linkOrText(imageLink)}`;
   // Hochskalieren hat kein Rezept: Prompt, Seed, Steps, CFG und Modell waeren Angaben ueber etwas, das nicht
   // stattgefunden hat. Die Notiz nennt nur, was das Bild ausmacht — Workflow, Quelle, gemessene Groesse.
