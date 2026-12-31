@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.31.0] — 2026-12-31
+
 ### Added
 
 - A reference workflow for “Sketch” (SDXL with ControlNet Canny) in `comfy/workflows/`.
