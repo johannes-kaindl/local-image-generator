@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- A reference workflow for “Sketch” (SDXL with ControlNet Canny) in `comfy/workflows/`.
+
+### Changed
+
+- If `data.json` is there but cannot be read (half written, empty, damaged), the plugin does not start instead of running with default settings. The file stays as it is, and a notice offers to start over.
+
+### Fixed
+
+- After “Insert into note”, “Saved” appears only when the link is in the note on disk. If the note could not be saved, or is still being loaded or saved, the message names the image and the note.
+- Prompt, model, workflow and image names stay text in the properties of an image note.
+- Writing into a note no longer closes a table cell you are typing in, and a note edited in a Canvas card or the page preview is written through that editor. Until now typed text or a result could get lost.
+- Rare losses of settings are closed: changes made on a new device that receives a damaged `data.json` are no longer overwritten without a notice.
+
 ## [0.30.1] — 2026-12-25
 
 ### Fixed
