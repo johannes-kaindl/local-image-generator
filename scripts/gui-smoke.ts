@@ -3975,7 +3975,8 @@ async function runW50Checks(start: Cdp, port: number, vault: string | undefined,
   `);
   await pause(800);
 
-  const aufgabe = async (task: string): Promise<void> => { await klick(cdp, `document.querySelector('.lig-comfy-task-ctrl button[data-value="${task}"]')`); await pause(400); };
+  // Ein liegengebliebener Hinweis („Saved: …“ aus 75/76) deckt den Schalter ab, und der Klick kommt nicht an.
+  const aufgabe = async (task: string): Promise<void> => { await cdp.evaluate(`document.querySelectorAll(".notice").forEach((n) => n.remove()); return true;`); await klick(cdp, `document.querySelector('.lig-comfy-task-ctrl button[data-value="${task}"]')`); await pause(400); };
   const schalterJs = `
     const c = document.querySelector(".lig-comfy-task-ctrl");
     if (!c) return null;
