@@ -1,11 +1,11 @@
-// vendored from obsidian-kit@0.174.0, src/apps/local-image-generator/obsidian/generate-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.178.0, src/apps/local-image-generator/obsidian/generate-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Das Generate-Panel des Hubs (UI-STANDARD §1/§4, Mount-once: Prompt/Preview überleben
 // Refreshes). Kennt weder Plugin noch Engine — nur den schmalen ViewHost.
 import { setIcon, setTooltip } from "obsidian";
 import { presetActive, togglePresetInPrompt } from "../core/presets";
 import { t } from "../../../kit/i18n";
 import { buildViewModel, comfyActive, workflowStepsFor, type RenderedWorkflow } from "../core/viewmodel";
-import { CFG, DENOISING, SIZES, STEPS, type SizeOption } from "../core/generation";
+import { CFG, DEFAULT_SIZE, DENOISING, SIZES, STEPS, workflowSize, type SizeOption } from "../core/generation";
 import type { BuiltinModelId } from "../core/model-manifest";
 import type { ComfyTask } from "../core/generation";
 import { buildSegmentedControl, type SegmentedControl } from "../../../kit-obsidian/segmented-control";
@@ -28,6 +28,8 @@ export class GeneratePanel implements HubPanel<TabId> {
   /** Optionssignatur des zuletzt gezeichneten Groessen-Dropdowns — Rebuild nur bei
    *  tatsaechlicher Aenderung (Modellwechsel builtin↔builtin, Modus-Wechsel). */
   private renderedSizeIds = "";
+  /** Ob die Groesse gewaehlt wurde (Auswahl oder Verlauf). Sonst folgt sie dem Workflow. */
+  private sizeChosen = false;
   private modelPickEl!: HTMLSelectElement;
   private modelPickLabelEl!: HTMLElement;
   /** Optionssignatur des zuletzt gezeichneten Modell-Dropdowns — ein select verliert bei
@@ -365,10 +367,16 @@ export class GeneratePanel implements HubPanel<TabId> {
     this.sizeEl = this.sizeRowEl.createEl("select", { cls: "dropdown lig-size" });
     for (const s of sizes)
       this.sizeEl.createEl("option", { text: `${s.width} × ${s.height}`, attr: { value: `${s.width}x${s.height}` } });
-    this.sizeEl.addEventListener("change", () => this.refresh());
+    this.sizeEl.addEventListener("change", () => { this.sizeChosen = true; this.refresh(); });
     const first = sizes[0]!;
     const stillValid = vorher !== null && sizes.some((s) => `${s.width}x${s.height}` === vorher);
     this.sizeEl.value = stillValid && vorher !== null ? vorher : `${first.width}x${first.height}`;
+  }
+
+  private showSize({ width, height }: SizeOption): void {
+    const value = `${width}x${height}`;
+    if (!Array.from(this.sizeEl!.options ?? []).some((o) => o.value === value)) this.sizeEl!.createEl("option", { text: `${width} × ${height}`, attr: { value } });
+    this.sizeEl!.value = value;
   }
 
   /** Aktive Größe: Dropdown-Wert (der Dropdown existiert nach mount() immer). */
@@ -421,9 +429,10 @@ export class GeneratePanel implements HubPanel<TabId> {
     const denoise = entry.denoising ?? DENOISING.default;
     this.denoiseEl.value = String(denoise);
     this.denoiseValueEl.setText(Number(this.denoiseEl.value).toFixed(2));
-    const inCatalog = SIZES.some((s) => s.width === entry.width && s.height === entry.height);
-    const size = inCatalog ? { width: entry.width, height: entry.height } : SIZES[0]!;
-    this.sizeEl!.value = `${size.width}x${size.height}`;
+    // Im comfy-Modus rechnet der Workflow auch Groessen ausserhalb der Liste.
+    const fits = entry.task !== undefined || SIZES.some((s) => s.width === entry.width && s.height === entry.height);
+    this.sizeChosen = true;
+    this.showSize(fits ? { width: entry.width, height: entry.height } : SIZES[0]!);
     this.refresh();
   }
 
@@ -472,6 +481,15 @@ export class GeneratePanel implements HubPanel<TabId> {
       const vorherSize = this.sizeEl?.value ?? null;
       this.buildSizeDropdown(sizeOptions);
       if (this.sizeEl!.value !== vorherSize) this.host.setRecipe(this.currentRecipe());
+    }
+    if (!this.sizeChosen) {
+      const start = (state.mode === "comfy" ? workflowSize(comfyActive(state)) : null) ?? DEFAULT_SIZE;
+      const shown = this.currentSize();
+      // Die eingebauten Modelle haben ihre eigenen Groessen; dort bestimmt die Liste.
+      if (vm.controls.sizes === null && (shown.width !== start.width || shown.height !== start.height)) {
+        this.showSize(start);
+        this.host.setRecipe(this.currentRecipe());
+      }
     }
     // Modell-Dropdown: NUR bei sichtbarem Picker sind die Optionen ueberhaupt
     // relevant, aber toggleClass laeuft immer — dieselbe Regel wie bei den anderen Zeilen.

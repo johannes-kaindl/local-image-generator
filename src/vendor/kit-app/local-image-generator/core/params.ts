@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.174.0, src/apps/local-image-generator/core/params.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import { backendCapabilities, toBackendContext, CFG, DEFAULT_SIZE, DENOISING, type ComfyTask, type SizeOption } from "./generation";
+// vendored from obsidian-kit@0.178.0, src/apps/local-image-generator/core/params.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { backendCapabilities, toBackendContext, CFG, DEFAULT_SIZE, DENOISING, workflowSize, type ComfyTask, type SizeOption } from "./generation";
 import type { BuiltinModelId } from "./model-manifest";
 import { isoStamp } from "./filename";
 import type { EngineChoice } from "./settings";
@@ -108,8 +108,10 @@ export function hardenParams(input: HardenInput, ctx: HardenContext): GenParams 
   // der bisherige Finite-Guard die einzige Absicherung. `caps.fixedSize` deckt sich fuer
   // Ein-Groessen-Modelle (SD-Turbo) mit dem naechstgelegenen Treffer aus `sizes` — kein
   // Sonderfall mehr noetig.
-  const wantedWidth = finite(input.width, DEFAULT_SIZE.width);
-  const wantedHeight = finite(input.height, DEFAULT_SIZE.height);
+  // Ohne Angabe gilt im comfy-Modus die Groesse des Workflows.
+  const start = (ctx.mode === "comfy" ? workflowSize(ctx.comfy.workflow) : null) ?? DEFAULT_SIZE;
+  const wantedWidth = finite(input.width, start.width);
+  const wantedHeight = finite(input.height, start.height);
   const size = caps.sizes ? nearestSize(wantedWidth, wantedHeight, caps.sizes) : { width: wantedWidth, height: wantedHeight };
   const steps = clampInt(input.steps ?? ctx.defaultSteps, caps.minSteps, caps.maxSteps, fallbackSteps);
   // Eine Vorlage ohne Denoise gibt es seit dem ComfyUI-Bearbeiten: es fuehrt die Vorlage als Referenz, nicht als

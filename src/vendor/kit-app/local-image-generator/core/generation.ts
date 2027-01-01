@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.174.0, src/apps/local-image-generator/core/generation.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.178.0, src/apps/local-image-generator/core/generation.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Generations-Grenzen — ersetzen den frueheren Modell-Katalog (models.ts ist entfallen):
 // der Server hält die Modelle, das Plugin bietet generische, ehrliche Regler.
 import { modelById, type BuiltinModelId } from "./model-manifest";
@@ -30,6 +30,20 @@ export const SIZES: readonly SizeOption[] = [
   { width: 1152, height: 2048 },
 ];
 export const DEFAULT_SIZE: SizeOption = SIZES[0]!;
+
+/** Die Groesse aus dem leeren Latent des Workflows, wenn er eine waehlbare hat (SDXL-Workflows rechnen mit 1024, nicht mit 512). */
+export function workflowSize(workflow: ExtendedWorkflow | null): SizeOption | null {
+  if (workflow === null || (workflow.role !== "txt2img" && workflow.role !== "controlnet-canny")) return null;
+  let graph: unknown;
+  try {
+    graph = JSON.parse(workflow.json);
+  } catch {
+    return null;
+  }
+  const inputs = (graph as Record<string, { inputs?: { width?: unknown; height?: unknown } } | undefined> | null)?.[workflow.slots.latent]?.inputs;
+  const { width, height } = inputs ?? {};
+  return typeof width === "number" && typeof height === "number" && width > 0 && height > 0 ? { width, height } : null;
+}
 
 export const STEPS = { min: 1, max: 50, default: 20 } as const;
 export const CFG = { min: 1, max: 15, step: 0.5, default: 7 } as const;

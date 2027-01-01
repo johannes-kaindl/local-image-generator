@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.174.0, src/apps/local-image-generator/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.178.0, src/apps/local-image-generator/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Verdrahtung des Local Image Generators: EIN registerView, Command + Ribbon, Host-Implementierung fuer die
 // View. Aus local-image-generator@0.25.0 `src/main.ts` gehoben (Welle 42); die Plugin-Klasse ist hier ein Ablauf-Objekt, das
 // das Plugin bekommt. Thin Client — keine In-Process-Engine mehr: generate() spricht je Modus mit einem Backend.
@@ -146,6 +146,8 @@ export class LocalImageGeneratorApp {
   // Call selbst ist nicht abbrechbar (Obsidians requestUrl kennt kein Abort) — wir
   // verhindern nur die späte Nebenwirkung.
   private unloaded = false;
+  /** Bricht den laufenden Lauf beim Entladen ab: nach dem Upload einer Vorlage geht sonst noch ein Auftrag an den Server. */
+  private runStop: AbortController | null = null;
   /** Oeffentlicher Vertrag fuer andere Plugins:
    *  app.plugins.plugins["local-image-generator"].api */
   api!: ImageGenerationApi;
@@ -514,6 +516,7 @@ export class LocalImageGeneratorApp {
     // (kein State-Mutieren, kein refreshViews, kein History-Schreiben). Die eingebaute Engine
     // hält GPU-Sessions und evtl. einen Download — beides abräumen (0.1-Leak-Befund).
     this.unloaded = true;
+    this.runStop?.abort();
     this.downloadAbort?.abort();
     void this.localEngine?.dispose();
     this.localEngine = null;
@@ -1317,6 +1320,10 @@ export class LocalImageGeneratorApp {
     // VOR der ersten Wartezeit: das Aufloesen kann Sekunden dauern, und ein zweiter Klick in dieser Zeit startete sonst einen zweiten Lauf.
     setRun({ kind: "contacting" });
     this.refreshViews();
+    const stop = new AbortController();
+    this.runStop = stop;
+    if (opts?.signal?.aborted === true) stop.abort();
+    else opts?.signal?.addEventListener("abort", () => stop.abort(), { once: true });
     let endpointUrl: string | null = null;
     if (!builtin && !playground) {
       // Auch ein Wurf endet als Fehler: `contacting` steht schon, und bliebe es stehen, waere Erzeugen bis zum Neuladen gesperrt.
@@ -1418,6 +1425,7 @@ export class LocalImageGeneratorApp {
           : params.initCrop !== null
             ? await cropImageToBase64(initImageData, params.initCrop)
             : initImageData;
+      if (this.unloaded) throw new Error("plugin unloaded");
       const job = opts?.comfyJob;
       let out: { base64: string; width?: number; height?: number };
       // Ein Auftrag ohne ComfyUI-Backend ist ein Fehler, kein Erzeugen: sonst liefe die Anweisung still als Prompt.
@@ -1431,7 +1439,7 @@ export class LocalImageGeneratorApp {
           ? await fitImageToBase64(initImageData, params.initCrop, params.width, params.height)
           : await cropImageToBase64(initImageData, params.initCrop ?? FULL_CROP);
         const imagePng = base64ToBytes(pngB64);
-        const run = { prompt: params.prompt, seed: params.seed, steps: params.steps, signal: opts?.signal };
+        const run = { prompt: params.prompt, seed: params.seed, steps: params.steps, signal: stop.signal };
         if (job.task === "inpaint" || job.task === "references") {
           const refs: Uint8Array[] = [];
           for (const b64 of job.refs) refs.push(base64ToBytes(await cropImageToBase64(b64, FULL_CROP)));
@@ -1444,9 +1452,9 @@ export class LocalImageGeneratorApp {
         } else if (job.task === "controlnet-canny") {
           out = await backend.runControlNet(job.workflow, { imagePng, ...run, negativePrompt: params.negativePrompt, width: params.width, height: params.height });
         }
-        else out = await backend.runUpscale(job.workflow as ActiveWorkflow, { imagePng, signal: opts?.signal });
+        else out = await backend.runUpscale(job.workflow as ActiveWorkflow, { imagePng, signal: stop.signal });
       } else {
-        out = { base64: await backend.generate({ ...params, initImageData: sentInit, signal: opts?.signal }) };
+        out = { base64: await backend.generate({ ...params, initImageData: sentInit, signal: stop.signal }) };
       }
       phase = "done";
       // Ergebnis kann nach onunload eintreffen (Remote-Call ist nicht abbrechbar). Dann
