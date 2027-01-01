@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.32.0] — 2027-01-01
+
 ### Changed
 
 - With ComfyUI, the image size starts at the size of the workflow’s empty latent (for example 1024 × 1024 for SDXL) until you choose one. A size outside the list appears as an extra entry. Until now every run started at 512 × 512.
