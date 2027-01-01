@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- With ComfyUI, the image size starts at the size of the workflow’s empty latent (for example 1024 × 1024 for SDXL) until you choose one. A size outside the list appears as an extra entry. Until now every run started at 512 × 512.
+
+### Fixed
+
+- If the plugin is disabled while a template image is still uploading, no job is sent to the image server afterwards.
+- If LLM Endpoint Manager answers in an unexpected form, the plugin reports that there is no usable endpoint instead of failing.
+
 ## [0.31.0] — 2026-12-31
 
 ### Added
