@@ -58,6 +58,7 @@
  * npm run smoke:gui -- --port <port> --vault <name>
  * npm run smoke:gui -- --port <port> --vault <name> --steps 8 --keep
  * npm run smoke:gui -- --port <port> --vault <name> --endpoint http://127.0.0.1:7861   # Endpunkt und Modus selbst setzen (ohne Angabe: Eintrag der Settings, sonst der Mock auf 7861)
+ * npm run smoke:gui -- --port <port> --vault <name> --echter-server http://127.0.0.1:7860   # Punkt 51 gegen Draw Things, Rest am Mock
  * npm run smoke:gui -- --port <port> --vault <name> --builtin                # + Punkte 13–16, 20–25 (eingebaute Engine)
  *
  * Punkt 17 (modusabhängige Regler, gerendert gemessen) läuft in JEDEM Lauf — er braucht weder
@@ -1576,10 +1577,15 @@ const NAME_51 = "51. Eine Vorlage mit abweichenden Maßen kommt am echten Bild-S
  * scheiterte also bei jeder Vorlage, die nicht zufällig die Zielgröße hatte, und kein Punkt sah es: 19 und 48 messen am Mock, der jede
  * Größe nimmt. Dieser Punkt läuft deshalb nur gegen einen ECHTEN Server (antwortet `/mock/fail`, ist es der Mock und der Punkt
  * „nichts gemessen“), und zwar ohne Zähler: gemessen wird, dass der Lauf ein Bild liefert, das als img2img ausgewiesen ist.
+ *
+ * `--echter-server <url>` nennt den echten Server nur für diesen Punkt: der übrige Lauf bleibt am Mock (dessen Zähler und Fehlermodus
+ * mehrere Punkte brauchen), hier wird der Endpunkt umgestellt und danach zurückgestellt. Ohne den Schalter gilt der Endpunkt des Laufs.
  */
-async function runVorlagenMasseCheck(cdp: Cdp, generateTimeoutMs: number, serverErreichbar: boolean, endpoint: string): Promise<void> {
+async function runVorlagenMasseCheck(cdp: Cdp, generateTimeoutMs: number, serverErreichbar: boolean, laufEndpoint: string, echterServer?: string): Promise<void> {
   const NAME = NAME_51;
-  if (!serverErreichbar) {
+  const endpoint = echterServer ?? laufEndpoint;
+  const erreichbar = echterServer === undefined ? serverErreichbar : (await probeServer(echterServer)).reachable;
+  if (!erreichbar) {
     nichtGemessen(NAME, `Bild-Server unter ${endpoint} nicht erreichbar — der Lauf haette keinen Adressaten`);
     return;
   }
@@ -1587,13 +1593,17 @@ async function runVorlagenMasseCheck(cdp: Cdp, generateTimeoutMs: number, server
     nichtGemessen(NAME, `unter ${endpoint} antwortet der Mock (/mock/fail) — er nimmt jede Größe; der Punkt braucht einen echten Server (Draw Things)`);
     return;
   }
-  await cdp
-    .evaluate(`
+  const stelleEndpunkt = (url: string) =>
+    cdp.evaluate<string>(`
       const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
+      const vorher = p.settings.endpoint;
+      p.settings.endpoint = ${JSON.stringify(url)};
+      await p.saveSettings();
       if (p.settings.engine !== "server") await p.setEngine("server");
-      return true;
-    `)
-    .catch(() => undefined);
+      await p.checkServer();
+      return vorher;
+    `);
+  const vorherigerEndpoint = await stelleEndpunkt(endpoint);
   await cdp.evaluate(`
     const api = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]?.api;
     window.__ligSmoke51 = { fertig: false };
@@ -1616,12 +1626,13 @@ async function runVorlagenMasseCheck(cdp: Cdp, generateTimeoutMs: number, server
     { intervalMs: 500 },
   )) ?? { fertig: false, ok: false, reason: "Zeitlimit" };
   await cdp.evaluate(`delete window.__ligSmoke51; return true;`).catch(() => undefined);
+  await stelleEndpunkt(vorherigerEndpoint);
   const ok = lauf.ok === true && lauf.denoising === 0.4;
   record(
     NAME,
     ok,
     ok
-      ? "400×200-Vorlage gegen 512×512: Lauf ok, als img2img ausgewiesen (denoising 0.4)"
+      ? `400×200-Vorlage gegen 512×512 an ${endpoint}: Lauf ok, als img2img ausgewiesen (denoising 0.4)`
       : `Lauf ${lauf.ok === true ? "ok" : `fehlgeschlagen (${String(lauf.reason ?? "unbekannt")})`} · denoising ${String(lauf.denoising)} (erwartet 0.4)`,
   );
 }
@@ -5261,7 +5272,7 @@ async function main(): Promise<void> {
     await runCropCheck(cdp, generateTimeoutMs, probe.reachable, endpoint);
 
     // --- 51. Vorlage mit abweichenden Maßen am echten Server (Welle 36) ------
-    await runVorlagenMasseCheck(cdp, generateTimeoutMs, probe.reachable, endpoint);
+    await runVorlagenMasseCheck(cdp, generateTimeoutMs, probe.reachable, endpoint, flag("echter-server"));
 
     // --- 49/50. Regler-Zeilen im schmalen Panel (Welle 26) -------------------
     // Kein Server, kein Download: nur Server-Modus, eine Vorlage und `getBoundingClientRect`.
